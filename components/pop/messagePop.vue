@@ -1,7 +1,7 @@
 <template>
 	<view>
 	<u-popup :show="true" mode="right" :round="0" :zIndex="10080" :safeAreaInsetBottom="false"
-		:closeOnClickOverlay="false" :mask-click="false" @close="close">
+		:closeOnClickOverlay="false" :mask-click="false">
 		<view class="full-chat-popup">
 			<view class="full-chat-header">
 				<view class="full-header-back" @click="close">
@@ -60,7 +60,7 @@
 					<text class="full-state-text">{{ chatError || '暂无聊天消息，欢迎发起沟通' }}</text>
 				</view>
 				<view v-for="(msg, index) in chatMessages" :id="'chatMsg' + index"
-					:key="'full-msg-' + (msg.id || index)" class="full-msg-row" :class="msg.type">
+					:key="msg.id" class="full-msg-row" :class="msg.type">
 					<view v-if="msg.type === 'other'" class="full-msg-avatar other">
 						<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img"></image>
 						<u-icon v-else name="account-fill" color="#2563ff" size="24"></u-icon>
@@ -119,7 +119,7 @@
 	</u-popup>
 
 		<u-popup :show="editMessagePopupVisible" mode="center" :round="24" :zIndex="10120"
-			:closeOnClickOverlay="false" :mask-click="false" @close="closeEditMessage">
+			:closeOnClickOverlay="false" :mask-click="false">
 			<view class="edit-chat-popup">
 				<view class="edit-chat-title">编辑群聊消息</view>
 				<view class="edit-original-box">
@@ -138,7 +138,7 @@
 		</u-popup>
 
 		<u-popup :show="archivePopupVisible" mode="right" :round="0" :zIndex="10100"
-			:closeOnClickOverlay="false" :mask-click="false" @close="closeArchivePopup">
+			:closeOnClickOverlay="false" :mask-click="false">
 			<view class="archive-popup">
 				<view class="side-popup-header">
 					<view class="side-title-wrap">
@@ -231,7 +231,7 @@
 		</u-popup>
 <view v-if="editRecordPopupVisible" class="self-mask" @click="closeEditRecordPopup"></view>
 		<u-popup :show="memberPopupVisible" mode="right" :round="0" :zIndex="10100"
-			:closeOnClickOverlay="false" :mask-click="false" @close="closeMemberPopup">
+			:closeOnClickOverlay="false" :mask-click="false">
 			<view class="member-popup">
 				<view class="side-popup-header">
 					<view class="side-title-wrap">
@@ -253,7 +253,7 @@
 						<text class="full-state-text">暂无群成员信息</text>
 					</view>
 					<view v-else>
-						<view v-for="(member, index) in conversationMembers" :key="'member-' + (member.id || index)" class="member-list-card">
+						<view v-for="(member, index) in conversationMembers" :key="member.id" class="member-list-card">
 							<view class="member-list-avatar">
 								<image v-if="member.avatar" :src="member.avatar" mode="aspectFill" class="full-avatar-img"></image>
 								<u-icon v-else name="account-fill" color="#2563ff" size="28"></u-icon>
@@ -659,6 +659,7 @@ closeEditRecordPopup() {
 			}
 		},
 		async loadChatMessages(manualLoading) {
+			
 			if (!this.activeConversationId) return
 			if (manualLoading) this.chatMessagesLoading = true
 			try {

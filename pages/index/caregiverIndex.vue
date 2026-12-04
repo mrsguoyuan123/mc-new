@@ -18,7 +18,7 @@
 			<!-- 改动位置：4个统计卡片，数字来自 getEscortStatsApi / getEscortProfileStatsApi -->
 
 			<view class="stat-row">
-				<view class="stat-item" v-for="(stat, statIndex) in statCards">
+				<view class="stat-item" v-for="(stat, statIndex) in statCards" :key="stat.key">
 					<view class="num">{{ stat.value }}</view>
 					<view class="label">{{ stat.label }}</view>
 				</view>
@@ -80,7 +80,7 @@
 				</view>
 
 				<view v-else v-for="(user, userIndex) in users"
-					:key="'user-' + (user.conversationId || user.patientId || userIndex)" class="user-card"
+					:key="user.id" class="user-card"
 					@click="openChat(user)">
 					<view class="user-card-flex">
 						<view class="user-avatar-wrapper">
@@ -155,7 +155,7 @@
 				</view>
 
 				<view v-else>
-					<view v-for="(order, orderIndex) in orders" :key="'order-' + (order.id || orderIndex)"
+					<view v-for="(order, orderIndex) in orders" :key="order.id"
 						class="order-card">
 						<view class="order-header">
 							<view class="order-avatar">
@@ -189,9 +189,9 @@
 								<!-- IN_SERVICE 继续服务，绿色 type="success" -->
 								<u-button v-if="order.status === 'IN_SERVICE'" type="success" size="mini" text="继续服务"
 									:loading="actionLoading" @click="routeTo(order)"></u-button>
-<!-- 
+
 								<u-button v-if="order.status === 'COMPLETED'" type="info" size="mini" text="查看服务记录"
-									@click="openOrderDetail(order)"></u-button> -->
+									@click="openOrderDetail(order)"></u-button>
 							</view>
 						</view>
 
@@ -231,7 +231,7 @@
 				<view class="form-label">其他情况</view>
 				<view class="selector-row">
 					<view v-for="(item, situationIndex) in situationOptions"
-						:key="'situation-' + (item.value || situationIndex)" class="selector-item"
+						:key="item.label" class="selector-item"
 						:class="{ active: recordForm.otherSituation === item.value }"
 						@click="recordForm.otherSituation = item.value">{{ item.label }}</view>
 				</view>
@@ -243,7 +243,7 @@
 				<view class="form-label">任务完成情况</view>
 				<view class="selector-row">
 					<view v-for="(item, completeIndex) in completeOptions"
-						:key="'complete-' + (item.value || completeIndex)" class="selector-item"
+						:key="item.value" class="selector-item"
 						:class="{ active: recordForm.taskCompleted === item.value }"
 						@click="recordForm.taskCompleted = item.value">{{ item.label }}</view>
 				</view>

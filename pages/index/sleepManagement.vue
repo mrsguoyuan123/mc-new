@@ -71,13 +71,13 @@
 			</view>
 
 			<view v-for="item in suggestions" :key="item.title" class="advice-card">
-				<view :class="['advice-icon', item.theme]">
-					<view :class="['ic', item.icon]"></view>
+				<view class="advice-icon">
+					<view :class="['ic', 'ic-'+item.icon]"></view>
 				</view>
 				<view class="advice-content">
 					<view class="advice-title-row">
 						<text class="advice-title">{{ item.title }}</text>
-						<text class="advice-tag">{{ item.tag }}</text>
+						<view class="advice-tag">{{ item.subtitle }}</view>
 					</view>
 					<text class="advice-text">{{ item.content }}</text>
 				</view>
@@ -314,12 +314,12 @@
 					<view class="report-summary-box"><text>{{ reportSummary }}</text></view>
 				</view>
 
-				<view class="highlight-card">
+				<view class="highlight-card" v-show="focusDimensions && focusDimensions.length>0">
 					<view class="highlight-title-row">
 						<view class="ic ic-alert-orange"></view><text class="highlight-title">突出关注的睡眠困扰维度</text>
 					</view>
-					<text class="highlight-desc">基于您的答题，系统检测到以下 2 个维度对您的术后睡眠造成了主要制约：</text>
-					{{ focusDimensions }}
+					<text class="highlight-desc">基于您的答题，系统检测到以下重点维度（得分 2 分及以上）对您的术后睡眠造成了主要制约：</text>
+					
 					<view v-for="item in focusDimensions" :key="item.name" class="focus-row">
 						<view>
 							<text class="focus-name">{{ item.name }}</text>
@@ -334,9 +334,8 @@
 						<text class="dimension-title">七大维度评分明细</text>
 						<text class="dimension-note">单项最高 3 分，分数越低越优</text>
 					</view>
-					{{ dimensions }}
 					<view v-for="item in dimensions" :key="item.name"
-						:class="['dimension-row', item.key === 'medicine' ? 'is-medicine' : '']">
+						:class="['dimension-row', item.key === 'meds' ? 'is-medicine' : '']">
 						<view class="dimension-label-row"><text>{{ item.name }}</text><text>{{ item.score }} 分</text>
 						</view>
 						<view class="dimension-bar">
@@ -353,13 +352,13 @@
 					<text class="section-note">基于 PSQI 结果生成</text>
 				</view>
 				<view v-for="item in suggestions" :key="item.title" class="advice-card">
-					<view :class="['advice-icon', item.theme]">
-						<view :class="['ic', item.icon]"></view>
+					<view class="advice-icon">
+						<view :class="['ic', 'ic-'+ item.icon]"></view>
 					</view>
 					<view class="advice-content">
 						<view class="advice-title-row">
 							<text class="advice-title">{{ item.title }}</text>
-							<text class="advice-tag">{{ item.tag }}</text>
+							<view class="advice-tag">{{ item.subtitle }}</view>
 						</view>
 						<text class="advice-text">{{ item.content }}</text>
 					</view>
@@ -467,6 +466,16 @@ import {
 	getMeScalesPsqiApi,
 	getMeScalesPsqiSubmissionsApi
 } from '@/api/frontApikit.js'
+const DIMENSION_KEYS = ['quality', 'latency', 'duration', 'efficiency', 'disturbances', 'meds', 'daytime']
+const DIMENSION_META = {
+	quality: { name: '睡眠质量', desc: '近期主观睡眠质量需要关注' },
+	latency: { name: '入睡时间', desc: '入睡耗时影响睡眠恢复' },
+	duration: { name: '睡眠时间', desc: '总睡眠时间可能不足' },
+	efficiency: { name: '睡眠效率', desc: '卧床时间中的有效睡眠占比偏低' },
+	disturbances: { name: '睡眠障碍', desc: '夜间易受疼痛、起夜或呼吸问题打断' },
+	meds: { name: '催眠药物', desc: '存在助眠药物使用情况' },
+	daytime: { name: '日间功能障碍', desc: '白天困倦或精力不足' }
+}
 export default {
 	data() {
 		const systemInfo = uni.getSystemInfoSync ? uni.getSystemInfoSync() : {}
@@ -750,30 +759,9 @@ export default {
 			}
 			],
 			answers: this.createDefaultAnswers(),
-			suggestions: [{
-				title: '固定起床时间',
-				tag: '稳定术后昼夜节律',
-				content: '无论前夜几点入睡，建议每日早晨在 07:00 前后半小时内准时起床并接受晨光照射，有助于建立规律褪黑素节律。',
-				icon: 'ic-clock-purple',
-				theme: 'purple'
-			},
-			{
-				title: '睡前身心放松',
-				tag: '降低交感神经兴奋',
-				content: '睡前 45 分钟离开手机与刺激性荧幕，可通过 4-7-8 腹式呼吸法或轻度肌肉放松训练，减轻切口附近的紧张牵拉感。',
-				icon: 'ic-wind-green',
-				theme: 'green'
-			},
-			{
-				title: '疼痛或憋醒时及时咨询医生',
-				tag: '医学安全提示',
-				content: '若术后切口夜间跳痛评分≥4分，或频繁因憋气惊醒，切勿自行加用安眠药，请在小程序随时向私人健康顾问或主管医师报备。',
-				icon: 'ic-alert-orange',
-				theme: 'orange'
-			}
-			],
+			suggestions: [],
 			focusDimensions: [],
-			dimensions: []
+			dimensions: this.createDefaultDimensions()
 		}
 	},
 	computed: {
@@ -1246,36 +1234,64 @@ export default {
     /**
      * 页面初始化：加载题目、历史记录、评估状态
      */
-    async initPsqiPage() {
-        this.pageLoading = true
-        uni.showLoading({ title: '加载中...', mask: true })
-        try {
-            const questionPromise = this.loadQuestions(false, false)
-            const submissionPromise = this.fetchSubmissionList(false, false)
-            const statusPromise = getMeScalesPsqiStatusApi().then(function (result) {
-                return { ok: true, value: result }
-            }, function (error) {
-                return { ok: false, reason: error }
-            })
-            const results = await Promise.all([
-                questionPromise,
-                submissionPromise,
-                statusPromise
-            ])
-            const statusState = results[2]
-            const statusResult = statusState.ok ? statusState.value : null
-            this.applyStatus(statusResult)
-            if (results[1]) this.applySubmissionResponse(results[1])
-            if (!statusState.ok && (!statusState.reason || !statusState.reason.isApiError)) {
-                uni.showToast({ title: '评估状态加载失败', icon: 'none' })
-            }
-        } catch (error) {
-            uni.showToast({ title: '评估信息加载失败', icon: 'none' })
-        } finally {
-            this.pageLoading = false
-            uni.hideLoading()
-        }
-    },
+ async initPsqiPage() {
+  this.pageLoading = true
+  let loadingTimer = setTimeout(() => {
+    uni.showLoading({ title: '加载中...', mask: true })
+  }, 200)
+
+  try {
+    // 给另外两个接口也加上兜底，单个失败不阻断整体
+    const questionPromise = this.loadQuestions(false, false)
+      .then(res => ({ ok: true, value: res }))
+      .catch(err => ({ ok: false, reason: err }))
+
+    const submissionPromise = this.fetchSubmissionList(false, false)
+      .then(res => ({ ok: true, value: res }))
+      .catch(err => ({ ok: false, reason: err }))
+
+    const statusPromise = getMeScalesPsqiStatusApi()
+      .then(result => ({ ok: true, value: result }))
+      .catch(error => ({ ok: false, reason: error }))
+
+    const results = await Promise.all([
+      questionPromise,
+      submissionPromise,
+      statusPromise
+    ])
+
+    const questionState = results[0]
+    const submissionState = results[1]
+    const statusState = results[2]
+
+    const statusResult = statusState.ok ? statusState.value : null
+    // 正确从接口返回结果取 latest
+    this.suggestions = statusResult?.latest?.suggestions || []
+    console.log(4444, this.suggestions)
+
+    this.applyStatus(statusResult)
+    if (submissionState.ok && submissionState.value) {
+      this.applySubmissionResponse(submissionState.value)
+    }
+
+    // 状态接口单独失败提示
+    if (!statusState.ok && (!statusState.reason || !statusState.reason.isApiError)) {
+      uni.showToast({ title: '评估状态加载失败', icon: 'none' })
+    }
+    // 你也可以按需增加 题目/历史记录加载失败提示
+    // if (!questionState.ok) {}
+    // if (!submissionState.ok) {}
+
+  } catch (error) {
+    console.error('initPsqiPage error:', error)
+    uni.showToast({ title: '评估信息加载失败', icon: 'none' })
+  } finally {
+    clearTimeout(loadingTimer)
+    this.pageLoading = false
+    uni.hideLoading()
+  }
+},
+
     /**
      * 兼容多种返回结构，提取列表数组
      * @param {Object|Array} result 接口原始返回
@@ -1328,9 +1344,6 @@ export default {
         const focusDimensions = this.normalizeDimensionPayload(
             this.parseJsonField(item.topConcernDimensionsJson || item.topConcernDimensions || item.topConcernsJson || item.topConcerns)
         )
-        console.log(111,dimensions)
-
-        console.log(focusDimensions)
         const assessedAt = item.assessedAt || item.submittedAt || item.updateTime || item.createTime
         return Object.assign({}, item, {
             totalScore: item.totalScore !== undefined && item.totalScore !== null ? item.totalScore : item.score,
@@ -1428,11 +1441,11 @@ export default {
         this.reportLevel = latest.levelTitle || latest.tier || latest.tierText || ''
         this.reportSummary = latest.interpretation || latest.tierText || '本次 PSQI 评估已完成。'
         this.reportDate = this.formatDateTime(latest.assessedAt || latest.updateTime || latest.createTime || latest.createdAt || latest.submittedAt)
-        if (Array.isArray(latest.dimensions) && latest.dimensions.length) {
-            this.dimensions = this.normalizeDimensions(latest.dimensions)
-        }
-
-        // this.focusDimensions = this.normalizeFocusDimensions(latest.topConcernDimensions, latest.topConcerns)
+        this.dimensions = this.normalizeDimensions(this.parseJsonField(latest.dimensions))
+        this.focusDimensions = this.normalizeFocusDimensions(
+            this.parseJsonField(latest.topConcernDimensions),
+            this.parseJsonField(latest.topConcerns)
+        )
     },
     /**
      * 判断结果是否包含有效报告数据
@@ -1599,20 +1612,35 @@ export default {
         return payload
     },
     /**
-     * 标准化维度数据，后端维度和本地默认维度合并
+     * 创建本地默认七维度（得分 0）
+     * @returns {Array}
+     */
+    createDefaultDimensions() {
+        return DIMENSION_KEYS.map(key => ({
+            id: key,
+            key,
+            name: DIMENSION_META[key].name,
+            desc: DIMENSION_META[key].desc,
+            score: 0,
+            hot: false
+        }))
+    },
+    /**
+     * 标准化维度数据，后端维度与本地默认维度合并，保证七项齐全
      * @param {Array} serverDimensions 后端维度
      * @returns {Array}
      */
     normalizeDimensions(serverDimensions) {
-        const dimensions = this.normalizeDimensionPayload(serverDimensions)
-        const defaults = this.dimensions
-        if (!dimensions.length) return defaults
+        const parsed = this.normalizeDimensionPayload(serverDimensions)
+        const defaults = this.createDefaultDimensions()
+        if (!parsed.length) return defaults
         return defaults.map(item => {
-            const serverItem = dimensions.find(dimension => dimension.id === item.key)
-            return serverItem ? Object.assign({}, item, {
+            const serverItem = parsed.find(dimension => dimension.key === item.key)
+            if (!serverItem) return item
+            return Object.assign({}, item, {
                 score: serverItem.score,
                 hot: serverItem.score >= 2
-            }) : item
+            })
         })
     },
     /**
@@ -1630,26 +1658,27 @@ export default {
             sleepDuration: 'duration',
             efficiency: 'efficiency',
             sleepEfficiency: 'efficiency',
-            disturbance: 'disturbance',
-            disturbances: 'disturbance',
+            disturbance: 'disturbances',
+            disturbances: 'disturbances',
             sleepDisturbance: 'disturbance',
-            meds: 'medicine',
-            medicine: 'medicine',
-            hypnoticMeds: 'medicine',
+            meds: 'meds',
+            medicine: 'meds',
+            hypnoticMeds: 'meds',
             daytime: 'daytime',
             dayDysfunction: 'daytime'
         }
         const list = []
         const pushDimension = (id, score, source) => {
             if (!id) return
-            const key = mapping[id] || mapping[source] || id
             const numberScore = Number(score)
-            if (!mapping[key] || Number.isNaN(numberScore)) return
+            const key = mapping[id]
+            if (!key || Number.isNaN(numberScore)) return
             list.push({
                 id: key,
                 key,
                 score: Math.max(0, Math.min(3, numberScore)),
-                name: source && source.name ? source.name : ''
+                name: source && source.name ? source.name : DIMENSION_META[key].name,
+                desc: DIMENSION_META[key].desc
             })
         }
         if (Array.isArray(payload)) {
@@ -1674,30 +1703,65 @@ export default {
         return list
     },
     /**
-     * 标准化重点关注维度
+     * 将维度标识（标准 key/别名/中文名）解析为标准 key
+     * @param {String} value 维度标识
+     * @returns {String}
+     */
+    resolveDimensionKey(value) {
+        if (!value) return ''
+        if (DIMENSION_KEYS.indexOf(value) !== -1) return value
+        const byName = DIMENSION_KEYS.find(key => DIMENSION_META[key].name === value)
+        if (byName) return byName
+        const aliases = {
+            sleepQuality: 'quality',
+            sleepLatency: 'latency',
+            sleepDuration: 'duration',
+            sleepEfficiency: 'efficiency',
+            disturbance: 'disturbances',
+            sleepDisturbance: 'disturbances',
+            medicine: 'meds',
+            hypnoticMeds: 'meds',
+            dayDysfunction: 'daytime'
+        }
+        return aliases[value] || ''
+    },
+    /**
+     * 标准化重点关注维度：取得分 2 分及以上的维度，按得分降序，最多 2 个
      * @param {Array} serverFocusDimensions 后端重点维度
      * @param {Array} topConcerns 后端关注列表
      * @returns {Array}
      */
     normalizeFocusDimensions(serverFocusDimensions, topConcerns) {
-        if (Array.isArray(serverFocusDimensions) && serverFocusDimensions.length) {
-            return serverFocusDimensions.map(item => ({
-                name: item.name || this.getDimensionName(item.id),
-                score: Number(item.score) || 0,
-                desc: this.getDimensionDesc(item.id)
-            }))
+        const buildFocusItem = item => ({
+            name: item.name || DIMENSION_META[item.key].name,
+            score: item.score,
+            desc: item.desc || DIMENSION_META[item.key].desc
+        })
+        const parsedFocus = this.normalizeDimensionPayload(serverFocusDimensions)
+        if (parsedFocus.length) {
+            return parsedFocus
+                .filter(item => item.score >= 2)
+                .sort((a, b) => b.score - a.score)
+                .slice(0, 2)
+                .map(buildFocusItem)
         }
         if (Array.isArray(topConcerns) && topConcerns.length) {
-            return topConcerns.map(name => {
-                const matched = this.dimensions.find(item => item.name === name)
-                return {
-                    name,
-                    score: matched ? matched.score : 1,
-                    desc: this.getDimensionDesc(matched ? matched.key : '')
-                }
-            })
+            const matched = topConcerns
+                .map(concern => {
+                    const key = this.resolveDimensionKey(concern)
+                    return this.dimensions.find(item => item.key === key || item.name === concern)
+                })
+                .filter(item => item && item.score >= 2)
+                .sort((a, b) => b.score - a.score)
+                .slice(0, 2)
+                .map(buildFocusItem)
+            if (matched.length) return matched
         }
-        return this.dimensions.filter(item => item.score > 0).slice(0, 2)
+        return this.dimensions
+            .filter(item => item.score >= 2)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 2)
+            .map(buildFocusItem)
     },
     /**
      * 根据维度key获取维度中文名称
@@ -1705,16 +1769,8 @@ export default {
      * @returns {String}
      */
     getDimensionName(id) {
-        const names = {
-            quality: '睡眠质量',
-            latency: '入睡时间',
-            duration: '睡眠时间',
-            efficiency: '睡眠效率',
-            disturbances: '睡眠障碍',
-            meds: '催眠药物',
-            daytime: '日间功能障碍'
-        }
-        return names[id] || '睡眠维度'
+        const key = this.resolveDimensionKey(id)
+        return key ? DIMENSION_META[key].name : '睡眠维度'
     },
     /**
      * 获取维度说明文案
@@ -1722,16 +1778,8 @@ export default {
      * @returns {String}
      */
     getDimensionDesc(id) {
-        const descriptions = {
-            quality: '近期主观睡眠质量需要关注',
-            latency: '入睡耗时影响睡眠恢复',
-            duration: '总睡眠时间可能不足',
-            efficiency: '卧床时间中的有效睡眠占比偏低',
-            disturbances: '夜间易受疼痛、起夜或呼吸问题打断',
-            meds: '存在助眠药物使用情况',
-            daytime: '白天困倦或精力不足'
-        }
-        return descriptions[id] || '建议结合近期作息持续观察'
+        const key = this.resolveDimensionKey(id)
+        return key ? DIMENSION_META[key].desc : '建议结合近期作息持续观察'
     },
     /**
      * 多参数依次取第一个有效数字
@@ -1963,7 +2011,8 @@ export default {
     async refreshStatus(showLoading) {
         try {
             if (showLoading) uni.showLoading({ title: '刷新中...', mask: true })
-            const status = await getMeScalesPsqiStatusApi()
+            const status = await getMeScalesPsqiStatusApi();
+		
             this.applyStatus(status)
         } catch (error) {
             if (!error || !error.isApiError) {
@@ -2367,7 +2416,10 @@ export default {
 	justify-content: center;
 	flex: 0 0 auto;
 }
+.psqi-logo .ic-moon{
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/%3E%3C/svg%3E");
 
+}
 .psqi-heading {
 	flex: 1;
 	min-width: 0;
@@ -2535,6 +2587,7 @@ export default {
 	align-items: center;
 	justify-content: center;
 	flex: 0 0 auto;
+	 background: #f9fafb;
 }
 
 .advice-icon.purple {
@@ -2555,9 +2608,9 @@ export default {
 }
 
 .advice-title-row {
-	display: flex;
+	/* display: flex;
 	align-items: flex-start;
-	justify-content: space-between;
+	justify-content: space-between; */
 }
 
 .advice-title {
@@ -2570,10 +2623,11 @@ export default {
 }
 
 .advice-tag {
-	margin-left: 14rpx;
-	padding: 7rpx 14rpx;
-	border-radius: 18rpx;
-	background: #f6f7f9;
+	/* margin-left: 14rpx; */
+	/* padding: 7rpx 14rpx; */
+	/* border-radius: 18rpx;
+	background: #f6f7f9; */
+	margin:10rpx 0;
 	color: #98a2b3;
 	font-size: 20rpx;
 	line-height: 1.2;
@@ -3786,14 +3840,28 @@ export default {
 .ic-save-dialog {
 	width: 34rpx;
 	height: 34rpx;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23165DFF' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/%3E%3Cpolyline points='17 21 17 13 7 13 7 21'/%3E%3Cpolyline points='7 3 7 8 15 8'/%3E%3C/svg%3E");
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23165DFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/%3E%3Cpolyline points='17 21 17 13 7 13 7 21'/%3E%3Cpolyline points='7 3 7 8 15 8'/%3E%3C/svg%3E");
 }
 
 .ic-save-dialog {
 	width: 52rpx;
 	height: 52rpx;
 }
+.ic-clock,.ic-moon,.ic-wind{
+	width: 40rpx;
+	height: 40rpx;
+}
+.ic-moon {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2310a87a' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/%3E%3C/svg%3E");
+}
+.ic-clock {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2310a87a' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
 
+.ic-wind {
+
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2310a87a' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h11a3 3 0 1 0-3-3'/%3E%3Cpath d='M3 12h16a3 3 0 1 1-3 3'/%3E%3Cpath d='M3 16h8'/%3E%3C/svg%3E");
+}
 .ic-clock-dark,
 .ic-clock-gray,
 .ic-clock-purple {
@@ -3813,15 +3881,7 @@ export default {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
 }
 
-.ic-clock-purple {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%235b42d8' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
-}
 
-.ic-wind-green {
-	width: 40rpx;
-	height: 40rpx;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2310a87a' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h11a3 3 0 1 0-3-3'/%3E%3Cpath d='M3 12h16a3 3 0 1 1-3 3'/%3E%3Cpath d='M3 16h8'/%3E%3C/svg%3E");
-}
 
 .ic-alert-orange {
 	width: 42rpx;

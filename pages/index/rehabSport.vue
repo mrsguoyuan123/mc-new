@@ -73,7 +73,7 @@
 							<view class="item-right">
 								<text class="status-tag" :class="statusTheme(getItemDisplayStatus(item))">{{
 									statusText(getItemDisplayStatus(item), item.completedSets, item.targetSets, true)
-									}}</text>
+								}}</text>
 								<u-icon name="arrow-right" color="#9aa7ba" size="14"></u-icon>
 							</view>
 						</view>
@@ -172,8 +172,7 @@
 									class="big-unit">次</text>
 							</template>
 							<template v-else>
-								<text class="big-number time-number">{{ formattedTime(currentAction.targetDurationSec)
-									}}</text>
+								<text class="big-number time-number">{{ formattedTime(remainingSeconds) }}</text>
 							</template>
 							<text class="number-tip">{{ mode === 'REPS' ? '每组标准动作次数' : timerStatusText }}</text>
 						</view>
@@ -184,18 +183,19 @@
 							<text>{{ showGroupButtonText }}</text>
 						</view>
 						<view class="control-row" :class="{ three: mode === 'TIMER' }">
-							<view class="light-btn" :class="{ disabled: !canOperate }" @click="togglePause">
+							<view class="light-btn" :class="{ disabled: !canControlAction }" @click="togglePause">
 								<u-icon :name="pauseIconName" size="14" color="#d18a00"></u-icon><text>{{
 									pauseButtonText }}</text>
 							</view>
 							<view class="light-btn" :class="{ disabled: !canOperate }" @click="resetTraining">
 								<u-icon name="reload" size="14" color="#61708a"></u-icon><text>重置</text>
 							</view>
-							<view v-if="mode === 'TIMER'" class="small-primary" :class="{ disabled: !canOperate }"
+							<view v-if="mode === 'TIMER'" class="small-primary" :class="{ disabled: !canControlAction }"
 								@click="completeCurrentAction"><text>完成本项运动</text></view>
 						</view>
-						<view v-if="mode === 'REPS'" class="primary-btn finish-btn" :class="{ disabled: !canOperate }"
-							@click="completeCurrentAction"><text>完成本项运动</text></view>
+						<view v-if="mode === 'REPS'" class="primary-btn finish-btn"
+							:class="{ disabled: !canControlAction }" @click="completeCurrentAction"><text>完成本项运动</text>
+						</view>
 						<view class="danger-tip" @click="stopBecauseUnwell">感觉不适，停止训练</view>
 					</view>
 				</template>
@@ -216,13 +216,13 @@
 					<view class="status-rows">
 						<view class="status-row">
 							<text class="current-label">当前动作</text><text class="row-value">{{ currentAction.name
-								}}</text>
+							}}</text>
 						</view>
 						<view class="status-row">
 							<text class="current-label">动作状态</text>
 							<text class="status-tag large" :class="statusTheme(currentDisplayStatus)">{{
 								statusText(currentDisplayStatus, currentAction.completedSets, currentAction.targetSets,
-								false) }}</text>
+									false) }}</text>
 						</view>
 					</view>
 					<view v-if="currentDisplayStatus === 'COMPLETED'" class="archive-strip">
@@ -269,66 +269,33 @@
 						<text>配置引擎：支持单选、多选、滑杆、输入、是否、备注；支持 1-8 项动态增删排序、设置必填及异常阈值。</text>
 					</view>
 
-					<view class="form-block">
+					<view class="form-block" v-for="(question, qIndex) in evalConfig" :key="question.id">
 						<view class="form-title">
-							<text class="form-no">1.</text>
-							<text class="form-label">现在的疼痛程度</text>
-							<text class="required">必填</text>
+							<text class="form-no">{{ qIndex + 1 }}.</text>
+							<text class="form-label">{{ question.title }}</text>
+							<text v-if="question.required" class="required">必填</text>
 						</view>
-						<text class="form-desc">请拖动滑块选择你此刻感受到的疼痛等级（0-10）</text>
-						<view class="scale-row">
-							<text>无疼痛</text>
-							<text class="score-bubble">{{ form.pain }} 分</text>
-							<text class="danger-text">剧烈疼痛</text>
-						</view>
-						<slider class="pain-slider" :value="form.pain" :min="0" :max="10" :step="1"
-							activeColor="#1677ff" backgroundColor="#d9deea" block-size="24" @changing="onPainChanging"
-							@change="onPainChange" />
-						<view class="threshold-row"><text>异常预警阈值：≥ 6 分</text></view>
+						<block v-if="question.type === 'slider'">
+							<view class="scale-row">
+								<text>{{ question.minLabel }}</text>
+								<text class="score-bubble">{{ form[question.id] }} 分</text>
+								<text class="danger-text">{{ question.maxLabel }}</text>
+							</view>
+							<slider class="pain-slider" :value="form[question.id]" :min="question.min"
+								:max="question.max" :step="question.step" activeColor="#1677ff"
+								backgroundColor="#d9deea" block-size="24" @changing="onSliderChanging($event, question)"
+								@change="onSliderChange($event, question)" />
+							<view class="threshold-row"><text>异常预警阈值：≥ {{ question.abnormalThreshold }} 分</text></view>
+						</block>
+						<block v-else-if="question.type === 'radio'">
+							<view class="option-row">
+								<view v-for="option in question.options" :key="option.value" class="option-btn"
+									:class="{ active: form[question.id] === option.value }"
+									@click="chooseOption(question, option)">
+									{{ option.label }}</view>
+							</view>
+						</block>
 					</view>
-
-					<view class="form-block">
-						<view class="form-title">
-							<text class="form-no">2.</text>
-							<text class="form-label">患处肿胀情况</text>
-							<text class="required">必填</text>
-						</view>
-						<text class="form-desc">观察手术部位周围皮肤及组织是否出现发胀发红</text>
-						<view class="option-row">
-							<view v-for="item in swellingOptions" :key="item" class="option-btn"
-								:class="{ active: form.swelling === item }" @click="chooseOption('swelling', item)">
-								{{ item }}</view>
-						</view>
-					</view>
-
-					<view class="form-block">
-						<view class="form-title">
-							<text class="form-no">3.</text>
-							<text class="form-label">训练后的疲劳程度</text>
-							<text class="required">必填</text>
-						</view>
-						<text class="form-desc">身体整体精力与呼吸耐受程度</text>
-						<view class="option-row">
-							<view v-for="item in fatigueOptions" :key="item" class="option-btn"
-								:class="{ active: form.fatigue === item }" @click="chooseOption('fatigue', item)">
-								{{ item }}</view>
-						</view>
-					</view>
-
-					<view class="form-block">
-						<view class="form-title">
-							<text class="form-no">4.</text>
-							<text class="form-label">其他不适情况</text>
-							<text class="custom-badge">自定义示例</text>
-						</view>
-						<text class="form-desc">后台可自主增删此项，如头晕、心慌、关节弹响等</text>
-						<view class="option-row">
-							<view v-for="item in discomfortOptions" :key="item" class="option-btn"
-								:class="{ active: form.discomfort === item }" @click="chooseOption('discomfort', item)">
-								{{ item }}</view>
-						</view>
-					</view>
-
 					<view class="textarea-block">
 						<text class="textarea-label">还有什么想告诉健康管理团队？（选填）</text>
 						<textarea v-model="form.note" class="note-input" maxlength="200"
@@ -430,21 +397,26 @@ import {
 	postMeExerciseItemsByIdCompleteSetApi as completeExerciseSetApi,
 	postMeExerciseItemsByIdFinishApi as finishExerciseItemApi,
 	postMeExerciseItemsByIdPauseApi as pauseExerciseItemApi,
-	postMeExerciseItemsByIdEvaluationApi as submitExerciseEvaluationApi
+	postMeExerciseItemsByIdEvaluationApi as submitExerciseEvaluationApi,
+	getMeExerciseEvalConfigApi
 } from '@/api/frontApikit.js'
 
 /**
  * 创建训练评估表单默认值
  * @returns {Object} 评估表单对象
  */
-function createForm() {
-	return {
-		pain: 0,
-		swelling: '无',
-		fatigue: '无',
-		discomfort: '无',
-		note: ''
-	}
+function createForm(config) {
+	const form = { note: '' }
+		; (config || []).forEach(function (question) {
+			if (!question || !question.id) return
+			if (question.type === 'slider') {
+				form[question.id] = 0
+			} else if (question.type === 'radio') {
+				const options = Array.isArray(question.options) ? question.options : []
+				form[question.id] = options.length ? options[0].value : ''
+			}
+		})
+	return form
 }
 
 /**
@@ -582,9 +554,7 @@ export default {
 			warningVisible: false,
 			activeTab: 'health',
 			form: createForm(),
-			swellingOptions: ['无', '轻微', '明显'],
-			fatigueOptions: ['无', '轻松', '一般', '很累'],
-			discomfortOptions: ['无', '有，想告诉医护'],
+			evalConfig: [],
 			toast: {
 				visible: false,
 				text: '已暂存，您可以稍后返回今日方案继续填写',
@@ -705,7 +675,12 @@ export default {
 		 */
 		canOperate: function () {
 			return !!this.currentAction &&
-				this.currentAction.status === 'PENDING'
+				(this.currentAction.status === 'PENDING' || this.currentAction.status === 'PAUSED')
+		},
+
+		canControlAction: function () {
+			if (!this.currentAction) return false
+			return this.currentAction.status === 'PENDING' || this.currentAction.status === 'PAUSED'
 		},
 		/**
 		 * 是否展示下一组按钮
@@ -716,12 +691,6 @@ export default {
 				return false
 			}
 			return this.currentAction.targetSets > 0 && this.currentGroup <= this.currentAction.targetSets
-		},
-		stepTitle: function (step) {
-			return (step && (step.title || step.name)) || ''
-		},
-		stepDesc: function (step) {
-			return (step && (step.desc || step.description)) || ''
 		},
 
 
@@ -775,10 +744,7 @@ export default {
 					this.currentAction.evaluation.itemStatus === 'PAUSED' ||
 					this.currentAction.status === 'PAUSED'
 			}
-			return Number(this.form.pain) >= 6 ||
-				this.form.swelling === '明显' ||
-				this.form.fatigue === '很累' ||
-				this.form.discomfort === '有，想告诉医护'
+			return this.currentFormAbnormal().length > 0
 		},
 		/**
 		 * 获取异常原因文本
@@ -793,11 +759,7 @@ export default {
 				}
 				return serverReasons.length ? serverReasons.join('、') : '暂无异常指标'
 			}
-			var reasons = []
-			if (Number(this.form.pain) >= 6) reasons.push('疼痛程度≥6分')
-			if (this.form.swelling === '明显') reasons.push('患处明显肿胀')
-			if (this.form.fatigue === '很累') reasons.push('训练后很累')
-			if (this.form.discomfort === '有，想告诉医护') reasons.push('其他不适情况选择“有，想告诉医护”')
+			var reasons = this.currentFormAbnormal()
 			return reasons.length ? reasons.join('、') : '暂无异常指标'
 		},
 		/**
@@ -830,8 +792,15 @@ export default {
 	},
 	created() {
 		this.getMeExercisePlanApi()
+		this.loadEvalConfig()
 	},
 	methods: {
+		stepTitle: function (step) {
+			return (step && (step.title || step.name)) || ''
+		},
+		stepDesc: function (step) {
+			return (step && (step.desc || step.description)) || ''
+		},
 		tomyGroup() {
 			const that = this
 			// 判断：有没有当前动作、并且当前动作已经完成评估
@@ -1077,6 +1046,21 @@ export default {
 		pauseItemRequest: async function (item) {
 			return await pauseExerciseItemApi({ id: item.id })
 		},
+		async loadEvalConfig() {
+			try {
+				uni.showLoading({ title: '加载评估表单...', mask: true })
+				const config = await getMeExerciseEvalConfigApi()
+				const list = Array.isArray(config) ? config : []
+				this.evalConfig = list
+				this.form = createForm(list)
+			} catch (err) {
+				console.error('表单配置加载失败', err)
+				this.evalConfig = []
+				uni.showToast({ title: '表单配置加载失败', icon: 'none' })
+			} finally {
+				uni.hideLoading()
+			}
+		},
 		/**
 		 * 提交训练后评估表单，异常则标记暂停
 		 */
@@ -1168,7 +1152,7 @@ export default {
 			this.running = false
 			this.countPaused = false
 			this.clearTimer()
-			this.form = createForm()
+			this.form = createForm(this.evalConfig)
 			this.warningVisible = false
 			this.assessmentExpanded = displayStatus === 'NEED_EVAL' || displayStatus === 'PAUSED'
 		},
@@ -1207,20 +1191,20 @@ export default {
 				this.showToast('该动作已完成，请选择其他训练动作。', 'warning')
 				return
 			}
-			if (status === 'PAUSED') {
-				this.showToast('该动作已暂停，请先联系健康管理团队确认。', 'warning')
-				this.openEvaluation()
-				return
-			}
+			// if (status === 'PAUSED') {
+			// 	this.showToast('该动作已暂停，请先联系健康管理团队确认。', 'warning')
+			// 	this.openEvaluation()
+			// 	return
+			// }
 			if (status === 'NEED_EVAL') {
 				this.showToast('该动作待填写训练后评估。', 'warning')
 				this.openEvaluation()
 				return
 			}
-			if (status !== 'PENDING') {
-				this.showToast('当前动作暂不能开始训练。', 'warning')
-				return
-			}
+			// if (status !== 'PENDING') {
+			// 	this.showToast('当前动作暂不能开始训练。', 'warning')
+			// 	return
+			// }
 			this.currentActionId = target.id
 			if (target.mode === 'TIMER') {
 				this.remainingSeconds = target.targetDurationSec || 0
@@ -1277,7 +1261,7 @@ export default {
 		 * 切换暂停/继续
 		 */
 		togglePause: function () {
-			if (!this.canOperate) {
+			if (!this.canControlAction) {
 				this.showToast('当前状态不可调整训练计时。', 'warning')
 				return
 			}
@@ -1378,7 +1362,7 @@ export default {
 		 */
 		completeCurrentAction: async function () {
 			if (this.actionLoading) return
-			if (!this.canOperate) {
+			if (!this.canControlAction) {
 				this.showToast('当前动作无需再次完成。', 'warning')
 				return
 			}
@@ -1435,7 +1419,7 @@ export default {
 			} finally {
 				this.actionLoading = false
 			}
-			this.form.discomfort = '有，想告诉医护'
+			this.prefillFirstAbnormal()
 			this.warningVisible = true
 			this.assessmentExpanded = true
 			this.showToast('已记录身体不适，训练已暂停。', 'warning')
@@ -1456,32 +1440,20 @@ export default {
 		 * 疼痛滑块input事件
 		 * @param {Object} event
 		 */
-		onPainChanging: function (event) {
-			this.form.pain = event.detail.value
+		onSliderChanging: function (event, question) {
+			this.$set(this.form, question.id, event.detail.value)
 		},
-		/**
-		 * 疼痛滑块change事件
-		 * @param {Object} event
-		 */
-		onPainChange: function (event) {
-			this.form.pain = event.detail.value
-			if (Number(this.form.pain) >= 6) {
-				this.warningVisible = true
-			}
+		onSliderChange: function (event, question) {
+			this.$set(this.form, question.id, event.detail.value)
+			this.syncWarningVisible()
 		},
 		/**
 		 * 单选选项赋值
-		 * @param {String} field 表单字段名
-		 * @param {String} value 选中值
 		 */
-		chooseOption: function (field, value) {
-			this.form[field] = value
-			if (field === 'discomfort' && value === '有，想告诉医护') {
-				this.warningVisible = true
-				this.assessmentExpanded = true
-			}
-			if ((field === 'swelling' && value === '明显') || (field === 'fatigue' && value === '很累')) {
-				this.warningVisible = true
+		chooseOption: function (question, option) {
+			this.$set(this.form, question.id, option.value)
+			this.syncWarningVisible()
+			if (this.hasAbnormal) {
 				this.assessmentExpanded = true
 			}
 		},
@@ -1489,22 +1461,43 @@ export default {
 		 * 校验评估表单
 		 * @returns {Boolean}
 		 */
+		currentFormAbnormal: function () {
+			var reasons = []
+				; (this.evalConfig || []).forEach(function (question) {
+					if (!question || !question.id) return
+					if (question.type === 'slider') {
+						if (question.abnormalThreshold !== undefined && Number(this.form[question.id]) >= Number(question.abnormalThreshold)) {
+							reasons.push(question.title)
+						}
+					} else if (question.type === 'radio') {
+						var selected = this.form[question.id]
+							; (question.options || []).forEach(function (option) {
+								if (option.triggerAbnormal === true && option.value === selected) reasons.push(question.title)
+							})
+					}
+				}, this)
+			return reasons
+		},
+		prefillFirstAbnormal: function () {
+			var hit = (this.evalConfig || []).find(function (question) {
+				return question.type === 'radio' && Array.isArray(question.options) && question.options.some(function (o) { return o.triggerAbnormal === true })
+			})
+			if (!hit) return
+			var target = hit.options.find(function (o) { return o.triggerAbnormal === true })
+			if (target) this.$set(this.form, hit.id, target.value)
+		},
+		syncWarningVisible: function () {
+			if (this.currentFormAbnormal().length) this.warningVisible = true
+		},
 		validateForm: function () {
-			if (this.form.pain === '' || this.form.pain === null || this.form.pain === undefined) {
-				this.showToast('请先滑动选择现在的疼痛程度。', 'warning')
-				return false
-			}
-			if (!this.form.swelling) {
-				this.showToast('请选择患处肿胀情况。', 'warning')
-				return false
-			}
-			if (!this.form.fatigue) {
-				this.showToast('请选择训练后的疲劳程度。', 'warning')
-				return false
-			}
-			if (!this.form.discomfort) {
-				this.showToast('请选择其他不适情况。', 'warning')
-				return false
+			for (var i = 0; i < this.evalConfig.length; i += 1) {
+				var question = this.evalConfig[i]
+				if (!question.required) continue
+				var value = this.form[question.id]
+				if (value === '' || value === null || value === undefined) {
+					this.showToast('请填写：' + question.title, 'warning')
+					return false
+				}
 			}
 			return true
 		},
@@ -1581,13 +1574,17 @@ export default {
 			}
 		},
 		buildEvaluationPayload: function () {
+			var answers = {}
+				; (this.evalConfig || []).forEach(function (question) {
+					if (!question || !question.id) return
+					if (question.type === 'slider') {
+						answers[question.id] = Number(this.form[question.id])
+					} else {
+						answers[question.id] = this.form[question.id]
+					}
+				}, this)
 			return {
-				answers: {
-					pain: Number(this.form.pain),
-					swelling: this.form.swelling,
-					fatigue: this.form.fatigue,
-					discomfort: this.form.discomfort
-				},
+				answers: answers,
 				notes: this.form.note
 			}
 		},
@@ -1813,7 +1810,7 @@ export default {
 			this.clearTimer()
 			this.warningVisible = false
 			this.assessmentExpanded = false
-			this.form = createForm()
+			this.form = createForm(this.evalConfig)
 			this.mediaTab = 'video'
 
 			if (key === 'noPlan') {
@@ -1874,10 +1871,8 @@ export default {
 				pausedItem.completedAt = null
 				this.applyExercisePlan(plan)
 				this.selectAction(pausedItem)
-				this.form.pain = 7
-				this.form.swelling = '无'
-				this.form.fatigue = '一般'
-				this.form.discomfort = '有，想告诉医护'
+				this.form = createForm(this.evalConfig)
+				this.prefillFirstAbnormal()
 				this.warningVisible = true
 				this.assessmentExpanded = true
 				this.showToast('评估异常，训练已暂停，请联系健康管理团队。', 'warning')
@@ -1887,7 +1882,7 @@ export default {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .video-block {
 	margin: 30rpx 0;
 }
@@ -3585,12 +3580,14 @@ web-view {
 	border-radius: 8rpx;
 	background-color: #e6edf7;
 
-	&.finished {
-		background-color: #2b78f5;
-	}
 
-	&.active {
-		background-color: #b4d4ff;
-	}
+}
+
+.group-dot.finished {
+	background-color: #2b78f5;
+}
+
+.group-dot.active {
+	background-color: #b4d4ff;
 }
 </style>

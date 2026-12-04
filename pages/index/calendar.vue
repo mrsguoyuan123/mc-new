@@ -89,7 +89,7 @@
 					<!-- <view v-if="day.events.length" class="day-dots">
 						<text
 							v-for="(dot, dotIndex) in day.dotColors"
-							:key="day.date + '-dot-' + dotIndex"
+							:key="dotIndex"
 							class="day-dot"
 							:style="{ backgroundColor: dot }"
 						></text>
@@ -125,7 +125,7 @@
 			<view v-else>
 				<view
 					v-for="(item, index) in currentSchedule"
-					:key="item.id || ('schedule-' + index)"
+					:key="item.id"
 					class="schedule-item"
 				>
 					<view class="schedule-time-col">

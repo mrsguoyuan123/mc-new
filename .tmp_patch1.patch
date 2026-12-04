@@ -1,0 +1,21 @@
+*** Begin Patch
+*** Update File: pages/index/messages.vue
+@@
+ import {
+ 	getMeConversationsApi as fetchConversationsApi,
++	postConversationsByIdReadApi,
++	putNotificationsReadApi,
+ } from '@/api/frontApikit.js'
+@@
+ 	onLoad() {
+ 		const userInfo = this.readCurrentUser()
+ 		this.id = userInfo.userId
+ 		this.loadConversations()
+ 	},
++	onShow() {
++		if (this.id) {
++			this.loadConversations()
++		}
++	},
+ 	mounted() {
+*** End Patch

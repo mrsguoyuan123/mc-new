@@ -121,7 +121,7 @@
 					<view class="state-text">请输入回复内容或选择FAQ快速回复</view>
 					<view class="state-btn" @click="refreshAll">重新加载</view>
 				</view>
-				<view v-for="(msg, idx) in chatList" :key="msg.id || idx" class="msg-item"
+				<view v-for="(msg, idx) in chatList" :key="msg.id" class="msg-item"
 					:class="msg.type || 'other'" @longpress="handleLongPress(msg, idx)">
 
 					<view v-if="showLongMenuIndex === idx" class="longpress-menu">
@@ -209,7 +209,7 @@
 			</view>
 			<view class="answer-wrapper" v-show="answerList">
 				<view class="answer-title font-s font-green">专业回复模板</view>
-				<view class="answer-item" v-for="item in replyPool" @click="checkIt(item)">
+				<view class="answer-item" v-for="(item, replyIdx) in replyPool" :key="replyIdx" @click="checkIt(item)">
 					<u--text size="12" class="font-info font-s" :lines="1" :text="item"></u--text>
 				</view>
 				<!-- <text v-for="item in replyPool" class="answer-item">
@@ -331,7 +331,7 @@
 						<view class="state-title">暂无FAQ内容</view>
 						<view class="state-text">可稍后刷新重试</view>
 					</view>
-					<view v-for="item in faqList" :key="item.id || item.question" class="faq-card">
+					<view v-for="item in faqList" :key="item.id" class="faq-card">
 						<view class="faq-question">{{ item.question }}</view>
 						<view class="faq-answer">{{ item.answer }}</view>
 						<view class="faq-footer">

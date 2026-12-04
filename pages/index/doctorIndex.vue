@@ -226,7 +226,8 @@ import {
 	getDoctorPatientsApi,
 	getDictDepartmentsApi,
 	getPatientsByIdDoctorNotesApi,
-	putDoctorNotesByIdReadApi
+	putDoctorNotesByIdReadApi,
+	getAuthMeApi
 } from '@/api/frontApikit.js'
 
 export default {
@@ -236,6 +237,7 @@ export default {
 	},
 	data() {
 		return {
+			doctorDictId: '',
 			patientName: "",
 			showPopup: false,
 			doctorMessage: [],
@@ -311,6 +313,7 @@ export default {
 		this.userInfo = this.readCurrentUser()
 		this.today = this.formatDate(new Date())
 		this.bootstrap()
+		this.getRole()
 	},
 	onReachBottom() {
 		this.loadMorePatients()
@@ -322,6 +325,18 @@ export default {
 		this.clearSearchTimer()
 	},
 	methods: {
+		async getRole() {
+			try {
+
+				const result = await getAuthMeApi({
+
+				})
+				this.doctorDictId = result.doctorDictId
+				console.log(22222222, result)
+			} catch (error) {
+				console.log(error)
+			}
+		},
 		showNote(item) {
 			console.log(item)
 			this.showPopup = true;
@@ -1288,7 +1303,8 @@ export default {
 	justify-content: flex-start;
 	gap: 10rpx
 }
-/deep/ .uni-scroll-view-content {
-  min-height: 260rpx !important;
-}
+
+/* /deep/ .uni-scroll-view-content {
+	min-height: 260rpx !important;
+} */
 </style>

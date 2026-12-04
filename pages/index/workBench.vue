@@ -782,14 +782,14 @@
 
 			},
 			routeTo(res, name) {
-				console.log(res)
+				console.log(333333333,res)
 				if (name == 'list') {
 					this.activePatientId = res.id
 					this.activeConversationId = res.conversationId || res.conversation_id || ''
 
 				} else {
 					this.activePatientId = res.patientId
-					this.activeConversationId = res.id
+					this.activeConversationId = res.conversationId
 
 				}
 

@@ -378,7 +378,7 @@ export default {
                 { label: '近30天', value: '30d' },
                 { label: '近7天', value: '7d' }
             ],
-            archiveExpanded: true,
+            archiveExpanded: false,
             archiveGroups: [],
             showSourcePopup: false,
             showFieldPopup: false,

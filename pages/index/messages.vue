@@ -34,12 +34,6 @@
 	color: '#606266',
 	transform: 'scale(1)'
 }" itemStyle="padding-left: 15px; padding-right: 15px; padding-bottom:5px;height: 34px;">
-				<template #default="{ item }">
-					<view class="tab-item-wrap">
-						<text>{{ item.name }}</text>
-						<text v-if="item.count > 0" class="tab-count-text">（{{ item.count }}）</text>
-					</view>
-				</template>
 			</u-tabs>
 
 
@@ -93,6 +87,7 @@
 <script>
 import {
 	getMeConversationsApi as fetchConversationsApi,
+	postConversationsByIdReadApi,
 } from '@/api/frontApikit.js'
 import myTabbar from '@/components/myTabbar.vue'
 // import { toRaw } from 'vue'
@@ -135,7 +130,7 @@ export default {
 			activeTab: 2,
 			messageList: [{
 				name: '全部',
-				count: 2
+				count: 0
 			}, {
 				name: '健康管理团队',
 				type: "human",
@@ -152,12 +147,15 @@ export default {
 			conversationList: [],
 			systemNotificationList: [],
 			allMessageList: [],
-			chatHistory: []
+			chatHistory: [],
+			localReadNotificationIds: []
 		};
 	},
 	onLoad() {
 		const userInfo = this.readCurrentUser()
 		this.id = userInfo.userId
+	},
+	onShow() {
 		this.loadConversations()
 	},
 	mounted() {
@@ -201,11 +199,12 @@ export default {
 				this.systemNotificationList = this.normalizeNotifications(data.systemNotifications || [])
 				this.allMessageList = this.conversationList.concat(this.systemNotificationList)
 				this.applyFilters()
+				const totalCount = this.allMessageList.length
 				// 重新生成新数组，触发响应式更新
 				this.messageList = [
 					{
-						name: '全部',
-						count: this.allMessageList.length
+						name: totalCount > 0 ? `全部（${totalCount}）` : '全部',
+						count: totalCount
 					},
 					{
 						name: '健康管理团队',
@@ -266,7 +265,9 @@ export default {
 		},
 		normalizeNotifications(list) {
 			return (list || []).map(item => {
-				const unreadCount = item.isRead ? 0 : 1
+				const localRead = this.localReadNotificationIds.indexOf(item.id) !== -1
+				const isRead = !!item.isRead || localRead
+				const unreadCount = isRead ? 0 : 1
 				return {
 					id: item.id,
 					name: item.title || '系统通知',
@@ -278,7 +279,7 @@ export default {
 					time: this.formatTime(item.time),
 					unreadCount: unreadCount,
 					showDot: false,
-					isRead: !!item.isRead,
+					isRead: isRead,
 					bgColor: '#FFF3E8'
 				}
 			})
@@ -350,13 +351,50 @@ export default {
 					title: res.title || res.name || '系统通知',
 					content: res.content || res.lastMsg || '暂无通知内容',
 					showCancel: false,
-					confirmText: '我知道了'
+					confirmText: '我知道了',
+					success: result => {
+						if (result.confirm) {
+							this.markNotificationRead(res)
+						}
+					}
 				})
 				return
 			}
+			this.markAllConversationsRead()
 			uni.navigateTo({
 				url: '/pages/index/consultation?conversationId=' + encodeURIComponent(res.id)
 			})
+		},
+		// 进入健康管理团队：将所有会话标记为全部已读
+		async markAllConversationsRead() {
+			const unreadList = this.conversationList.filter(item => item && item.id && Number(item.unreadCount || 0) > 0)
+			if (!unreadList.length) return
+			const results = await Promise.allSettled(
+				unreadList.map(item => postConversationsByIdReadApi({ id: item.id }))
+			)
+			results.forEach((result, index) => {
+				if (result.status === 'fulfilled') {
+					const target = unreadList[index]
+					target.unreadCount = 0
+					target.showDot = false
+				} else {
+					console.log('标记会话已读失败：', result.reason)
+				}
+			})
+			this.applyFilters()
+			this.calcTotalUnread()
+		},
+		// 系统通知：仅将当前点击的这一条标记为已读（后端暂无单条通知已读接口，先本地标记）
+		markNotificationRead(item) {
+			if (!item || item.isRead) return
+			if (this.localReadNotificationIds.indexOf(item.id) === -1) {
+				this.localReadNotificationIds.push(item.id)
+			}
+			item.isRead = true
+			item.unreadCount = 0
+			item.showDot = false
+			this.applyFilters()
+			this.calcTotalUnread()
 		},
 
 		formatTime(value) {
@@ -507,14 +545,4 @@ export default {
 	margin-left: 20rpx;
 }
 
-.tab-item-wrap {
-	display: inline-flex;
-	align-items: center;
-}
-
-.tab-count-text {
-	font-size: 24rpx;
-	color: #999;
-	margin-left: 4rpx;
-}
 </style>

@@ -91,26 +91,26 @@ export default {
 				routeTo: 'calendar',
 				icon: 'calendar'
 			},
-			{
-				name: '服务记录',
-				routeTo: '',
-				icon: 'file-text'
-			},
-			{
-				name: '消息通知',
-				routeTo: '',
-				icon: 'bell'
-			},
-			{
-				name: '账号设置',
-				routeTo: '',
-				icon: 'setting'
-			},
-			{
-				name: '帮助中心',
-				routeTo: '',
-				icon: 'question-circle'
-			},
+				// {
+				// 	name: '服务记录',
+				// 	routeTo: '',
+				// 	icon: 'file-text'
+				// },
+				// {
+				// 	name: '消息通知',
+				// 	routeTo: '',
+				// 	icon: 'bell'
+				// },
+				// {
+				// 	name: '账号设置',
+				// 	routeTo: '',
+				// 	icon: 'setting'
+				// },
+				// {
+				// 	name: '帮助中心',
+				// 	routeTo: '',
+				// 	icon: 'question-circle'
+				// },
 			]
 		}
 	},
@@ -396,9 +396,10 @@ export default {
 	text-align: center;
 	font-size: 26rpx;
 	height: 70rpx;
+	margin-top: 60rpx;
 	line-height: 70rpx;
 	background-color: #fff;
-	border-radius: 15rpx;
+	border-radius: 20rpx;
 }
 
 .logout-icon,

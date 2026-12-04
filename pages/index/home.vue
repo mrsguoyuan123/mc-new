@@ -1,11 +1,8 @@
 <template>
 	<page-meta :root-font-size="fontsize + 'px'"></page-meta>
 	<view class="page-content page-home	">
-
-
 		<view class="radius-15 card-top bg-white card-border card-border-gray  u-flex space-between"
 			@click="routeTo('profile')">
-
 			<view class="u-flex ">
 				<view class="view-icon no-border">
 					<u-icon name="account" color="#155DFC" :bold="true" size="40rpx"></u-icon>
@@ -18,7 +15,6 @@
 						{{ archivePatient.surgeryType }}
 					</view>
 				</view>
-
 			</view>
 			<view class="view-icon-circle">
 				<u-icon name="arrow-right" color="#909399" size="20rpx"></u-icon>
@@ -60,19 +56,17 @@
 		</view>
 		<medical-record @loaded="onArchiveLoaded"></medical-record>
 		<view class="" style="display:block">
-			<!-- <view class=" font-bold font-m margin-bottom-1">
-				健康数据速览
-			</view> -->
+
 			<view class="header-text">
 				<view class="header-icon ">
-					
-						<text class="custom-icon custom-icon-activity icon-bold"
-									style="font-size:40rpx;color:#155DFC;"></text>
+
+					<text class="custom-icon custom-icon-activity icon-bold"
+						style="font-size:40rpx;color:#155DFC;"></text>
 					<view class="header-name font-bold font-m">
 						健康数据速览
 					</view>
 				</view>
-				
+
 
 			</view>
 			<view class="stat-card-wrap">
@@ -186,125 +180,6 @@
 					</view>
 				</view>
 			</view>
-			<!-- 用药提醒 -->
-
-			<!-- <view class="chart-content">
-				<view class="chart-item">
-					<view class="chart-title">
-						<view class="header-icon ">
-							<text class="custom-icon custom-icon-activity icon-bold"
-								style="font-size:30rpx;color:#155DFC;"></text>
-
-							<view class="header-name font-bold font-s">
-								血压点位
-							</view>
-						</view>
-					</view>
-
-					<view class="progress-content">
-						<view>
-							<view class="font-info font-s">舒张压</view>
-							<u-line-progress
-								:percentage="monitor && monitor.bloodPressure && monitor.bloodPressure.dbp ? getDbpPercent(monitor.bloodPressure.dbp) : 0"
-								height="8" activeColor="#2b7fff" :showText="false"></u-line-progress>
-						</view>
-						<view>
-							<view class="font-info font-s">收缩压</view>
-							<u-line-progress
-								:percentage="monitor && monitor.bloodPressure && monitor.bloodPressure.sbp ? getSbpPercent(monitor.bloodPressure.sbp) : 0"
-								height="8" activeColor="#fdc700" :showText="false"></u-line-progress>
-						</view>
-						<view>
-							<view class="font-info font-s">综合率</view>
-							<u-line-progress :percentage="monitor && monitor.compositeRate ? monitor.compositeRate : 0"
-								height="8" activeColor="#00c950" :showText="false"></u-line-progress>
-						</view>
-					</view>
-
-				</view>
-				<view class="chart-item">
-					<view class="chart-title">
-						<view class="header-icon ">
-							<text class="custom-icon custom-icon-activity icon-bold"
-								style="font-size:30rpx;color:#00c950;"></text>
-
-							<view class="header-name font-bold  font-s">
-								血糖体征
-							</view>
-
-						</view>
-
-					</view>
-
-
-					<view class="space-between align-start">
-						<view class="font-info font-s">血压</view>
-						<view class="font-bold font-s">
-							{{ monitor && monitor.bloodPressure && monitor.bloodPressure.sbp !== undefined ?
-								monitor.bloodPressure.sbp : '-' }}/{{ monitor && monitor.bloodPressure &&
-								monitor.bloodPressure.dbp !== undefined ? monitor.bloodPressure.dbp : '-' }}
-							<text class="font-info" style="margin-left:8rpx;">{{ monitor && monitor.bloodPressure &&
-								monitor.bloodPressure.level || '' }}</text>
-						</view>
-					</view>
-					<view class="space-between align-start">
-						<view class="font-info font-s">血糖</view>
-						<view class="font-bold font-s">
-							{{ monitor && monitor.bloodGlucose && monitor.bloodGlucose.value !== undefined ?
-								monitor.bloodGlucose.value : '-' }}
-							<text class="font-info" style="margin-left:8rpx;">{{ monitor && monitor.bloodGlucose &&
-								monitor.bloodGlucose.unit || '' }}</text>
-						</view>
-					</view>
-
-				</view>
-			</view>
-			<view class=" bg-pink radius-15">
-				<view class="chart-title">
-					<view class="header-icon ">
-						<text class="custom-icon custom-icon-trending-down icon-bold"
-							style="font-size:30rpx;color:#f6339a;"></text>
-
-						<view class="header-name font-bold font-s">
-							体重运动趋势
-						</view>
-					</view>
-				</view>
-				<view class="u-flex space-between align-center">
-					<u-line-progress
-						:percentage="monitor && monitor.weight ? getWeightPercent(monitor.weight.changeKg) : 0"
-						height="8"
-						:activeColor="getWeightColor(monitor && monitor.weight ? monitor.weight.changeKg : 0)"
-						:inactiveColor="monitor && monitor.weight && monitor.weight.changeKg > 0 ? '#fff2cc' : '#fccee8'"
-						:showText="false"></u-line-progress>
-					<view class="font-bold font-s"
-						:class="monitor && monitor.weight && monitor.weight.changeKg > 0 ? 'font-yellow' : 'font-pink'"
-						style="margin-left: 10px;">
-
-						{{ monitor && monitor.weight && monitor.weight.changeKg !== undefined ? (monitor.weight.changeKg
-							> 0 ? '+' : '') + monitor.weight.changeKg + 'kg' : '-' }}
-					</view>
-				</view>
-
-
-			</view>
-			<view class=" bg-yellow radius-15">
-				<view class="chart-title">
-					<view class="header-icon ">
-						<u-icon name="file-text" color="#e7c174" :bold="true" size="30rpx"></u-icon>
-						<view class="header-name font-bold font-s">
-							今日服用
-						</view>
-					</view>
-				</view>
-				<view class="my-badge">
-					<u-tag v-for="item in (monitor && monitor.medicationToday) || []" :key="item.name" :text="item.name"
-						type="primary" size="mini" plain plainFill style="margin-right: 8rpx;"></u-tag>
-					
-					<text
-						v-if="!((monitor && monitor.medicationToday && monitor.medicationToday.length) || 0)">暂无用药</text>
-				</view>
-			</view> -->
 
 		</view>
 
@@ -344,7 +219,8 @@
 						</view>
 					</view>
 					<view class="badge-bg  badge-blue-bg flex-center">
-						<u-icon name="account" color="#155DFC" :bold="true" size="30rpx" class="margin-right-5"></u-icon>
+						<u-icon name="account" color="#155DFC" :bold="true" size="30rpx"
+							class="margin-right-5"></u-icon>
 						1对1驻点·仅需预约时间
 					</view>
 				</view>
@@ -415,7 +291,7 @@
 			class="my-article bg-white radius-15 card-border card-border-gray">
 			<view class="u-flex align-center">
 				<view class="img-wrapper">
-					
+
 					<image class="img-inner" :src="imgSrc(item.coverUrl)"
 						:mode="item.coverUrl ? 'aspectFit' : 'aspectFill'" @error="onImgError($event, item)">
 					</image>
@@ -494,6 +370,7 @@ import {
 	postMeInformedConsentByIdConfirmApi,
 	getNotificationsUnreadSummaryApi,
 	getMeEscortCaregiversApi,
+	getHospitalPatientsByIdHealthDetailApi
 } from '@/api/frontApikit.js'
 
 import myTabbar from '@/components/myTabbar.vue'
@@ -556,7 +433,7 @@ export default {
 		this.getMeInformedConsentApi()
 		this.getAppArticlesApi()
 		this.getNotificationsUnreadSummary()
-
+		this.fetchChartData()
 		// 1.先判断 data 是否存在，并且不是字符串"undefined"
 		if (options.data && options.data !== "undefined") {
 			try {
@@ -576,6 +453,9 @@ export default {
 	},
 
 	methods: {
+		async fetchChartData() {
+			
+		},
 		imgSrc(url) {
 			return url || this.defaultSvg
 		},

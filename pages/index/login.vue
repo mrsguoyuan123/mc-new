@@ -1,5 +1,6 @@
 <template>
     <view class="login-page">
+        <image class="login-bg" src="/static/img/login.jpeg" mode="aspectFill"></image>
         <view v-if="stage === 'oneKey'" class="one-key-page">
             <view class="one-key-card">
                 <view class="app-logo"><u-icon name="phone-fill" color="#fff" size="46"></u-icon></view>
@@ -296,10 +297,6 @@ export default {
 <style scoped>
 .login-page {
     min-height: 100vh;
-    background-image: url("/static/img/login.jpeg");
-    background-size: cover;
-    background-position: center center;
-    background-repeat: no-repeat;
     box-sizing: border-box;
     width: 100%;
     height: 100vh;
@@ -309,9 +306,19 @@ export default {
     left: 0;
 }
 
+.login-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+}
+
 .one-key-page,
 .form-page {
     position: relative;
+    z-index: 1;
     min-height: 100vh;
     box-sizing: border-box;
     padding: 400rpx 40rpx ;

@@ -40,7 +40,9 @@ export default {
       return this.userInfo.role || ''
     },
     activeIndex() {
-      const path = this.$route.path
+      const pages = getCurrentPages()
+      const currentPage = pages[pages.length - 1]
+      const path = currentPage ? '/' + currentPage.route : ''
       const idx = this.tabList.findIndex(item => item.pagePath === path)
       return idx >= 0 ? idx : 0
     }

@@ -113,7 +113,7 @@
               </view>
             </scroll-view>
             <view v-if="filteredAttachments.length" class="file-list">
-              <view v-for="(file, index) in filteredAttachments" :key="file.id || index" class="file-item">
+              <view v-for="(file, index) in filteredAttachments" :key="file.id" class="file-item">
                 <view class="file-icon" :class="attachmentKind(file)"><u-icon :name="attachmentIcon(file)"
                     :color="attachmentColor(file)" size="20"></u-icon></view>
                 <view class="file-info">
@@ -331,7 +331,7 @@
               <text>其他附件由患者或陪诊人员同步，医生端仅支持查阅。</text>
             </view>
             <view v-if="otherAttachments.length" class="file-list">
-              <view v-for="(file, index) in otherAttachments" :key="file.id || 'other-' + index" class="file-item">
+              <view v-for="(file, index) in otherAttachments" :key="file.id" class="file-item">
                 <view class="file-icon" :class="attachmentKind(file)"><u-icon :name="attachmentIcon(file)"
                     :color="attachmentColor(file)" size="20"></u-icon></view>
                 <view class="file-info">

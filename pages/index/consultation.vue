@@ -19,9 +19,9 @@
 					</view>
 				</view>
 				<!-- 点击星星打开评价弹窗 -->
-				<view class="star-wrapper" @click="openEvaluation">
+				<!-- <view class="star-wrapper" @click="openEvaluation">
 					<u-icon name="star-fill" color="#d08700" size="40rpx"></u-icon>
-				</view>
+				</view> -->
 				<!-- 右侧按钮区域，可放多个按钮 -->
 				<u-tag text="团队在线" size="mini" plain plainFill>
 				</u-tag>
@@ -155,7 +155,7 @@
 				<scroll-view scroll-x class="quick-scroll" :show-scrollbar="false">
 					<view class="quick-scroll-inner">
 						<view class="quick-btn active">咨询健康管理团队</view>
-						<view v-for="item in replyTemplates" :key="item.id || item.content" class="quick-btn"
+						<view v-for="item in replyTemplates" :key="item.id" class="quick-btn"
 							@click="useReplyTemplate(item)">
 							{{ item.name || item.content }}
 						</view>

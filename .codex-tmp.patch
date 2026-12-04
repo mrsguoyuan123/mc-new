@@ -1,0 +1,9 @@
+*** Begin Patch
+*** Update File: pages/index/consultation.vue
+@@
+-					<view v-for="(msg, idx) in chatList" :key="msg.id || idx" class="msg-item" :class="[msg.type]"
++					<view v-for="(msg, idx) in chatList" :key="msg.id" class="msg-item" :class="[msg.type]"
+@@
+-						<view v-for="item in replyTemplates" :key="item.id || item.content" class="quick-btn"
++						<view v-for="item in replyTemplates" :key="item.id" class="quick-btn"
+*** End Patch
