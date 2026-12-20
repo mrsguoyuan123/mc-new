@@ -1,6 +1,6 @@
 <template>
     <view class="login-page">
-        <image class="login-bg" src="/static/img/login.jpeg" mode="aspectFill"></image>
+        <image class="login-bg" src="/static/img/login.png" mode="aspectFill"></image>
         <view v-if="stage === 'oneKey'" class="one-key-page">
             <view class="one-key-card">
                 <view class="app-logo"><u-icon name="phone-fill" color="#fff" size="46"></u-icon></view>
@@ -12,8 +12,11 @@
                 <view class="check-box" :class="{ checked: agreed }" @click.stop="toggleAgreement">
                     <u-icon v-if="agreed" name="checkmark" color="#fff" size="12"></u-icon>
                 </view>
-                <view class="agreement-text" @click="openAgreementOnly">
-                    <text>我已阅读并同意</text><text class="agreement-link">《用户协议》</text><text>和</text><text class="agreement-link">《隐私政策》</text>
+                <view class="agreement-text">
+                    <text @click.stop="toggleAgreement">我已阅读并同意</text>
+                    <text class="agreement-link" @click.stop="openSingleAgreement('USER_SERVICE')">《用户协议》</text>
+                    <text>和</text>
+                    <text class="agreement-link" @click.stop="openSingleAgreement('PRIVACY')">《隐私政策》</text>
                 </view>
             </view>
         </view>
@@ -21,68 +24,115 @@
         <view v-else class="form-page">
             <view class="login-card">
                 <view class="tabs">
-                    <view class="tab-item" :class="{ active: loginMode === 'sms' }" @click="switchMode('sms')">短信登录</view>
-                    <view class="tab-item" :class="{ active: loginMode === 'password' }" @click="switchMode('password')">密码登录</view>
+                    <view class="tab-item" :class="{ active: loginMode === 'sms' }" @click="switchMode('sms')">短信登录
+                    </view>
+                    <view class="tab-item" :class="{ active: loginMode === 'password' }"
+                        @click="switchMode('password')">密码登录</view>
                 </view>
                 <view v-if="loginMode === 'sms'" class="form-panel">
-                    <view class="field-row"><u-icon name="phone" color="#20a464" size="22"></u-icon><u-input v-model="phone" type="number" maxlength="11" border="none" placeholder="请输入手机号" placeholderStyle="color:#a8abb2" :customStyle="{ paddingLeft: '12rpx' }"></u-input></view>
+                    <view class="field-row"><u-icon name="phone" color="#20a464" size="22"></u-icon><u-input
+                            v-model="phone" type="number" maxlength="11" border="none" placeholder="请输入手机号"
+                            placeholderStyle="color:#a8abb2" :customStyle="{ paddingLeft: '12rpx' }"></u-input></view>
                     <view class="field-row code-field"><u-icon name="lock" color="#20a464" size="22"></u-icon>
-                        <u-input v-model="code" type="number" maxlength="6" border="none" placeholder="请输入验证码" placeholderStyle="color:#a8abb2" :customStyle="{ paddingLeft: '12rpx' }"></u-input><view class="send-code" :class="{ disabled: codeCountDown > 0 || smsSending }" @click="getCode">{{ codeCountDown > 0 ? codeCountDown + 's后重发' : '获取验证码' }}</view></view>
+                        <u-input v-model="code" type="number" maxlength="6" border="none" placeholder="请输入验证码"
+                            placeholderStyle="color:#a8abb2" :customStyle="{ paddingLeft: '12rpx' }"></u-input>
+                        <view class="send-code" :class="{ disabled: codeCountDown > 0 || smsSending }" @click="getCode">
+                            {{ codeCountDown > 0 ? codeCountDown + 's后重发' : '获取验证码' }}</view>
+                    </view>
                     <button class="primary-btn login-btn" :disabled="loginLoading" @click="submitLogin">登录</button>
                     <view class="forgot-password" @click="forgotPassword">返回一键登录</view>
                 </view>
                 <view v-else class="form-panel">
-                    <view class="field-row"><u-icon name="account" color="#20a464" size="22"></u-icon><u-input v-model="username" border="none" placeholder="请输入账号" placeholderStyle="color:#a8abb2" :customStyle="{ paddingLeft: '12rpx' }"></u-input></view>
-                    <view class="field-row"><u-icon name="lock" color="#20a464" size="22"></u-icon><u-input v-model="password" password border="none" placeholder="请输入密码" placeholderStyle="color:#a8abb2" :customStyle="{ paddingLeft: '12rpx' }"></u-input></view>
+                    <view class="field-row"><u-icon name="account" color="#20a464" size="22"></u-icon><u-input
+                            v-model="username" border="none" placeholder="请输入账号" placeholderStyle="color:#a8abb2"
+                            :customStyle="{ paddingLeft: '12rpx' }"></u-input></view>
+                    <view class="field-row"><u-icon name="lock" color="#20a464" size="22"></u-icon><u-input
+                            v-model="password" password border="none" placeholder="请输入密码"
+                            placeholderStyle="color:#a8abb2" :customStyle="{ paddingLeft: '12rpx' }"></u-input></view>
                     <button class="primary-btn login-btn" :disabled="loginLoading" @click="submitLogin">登录</button>
                     <view class="forgot-password" @click="forgotPassword">返回一键登录</view>
                 </view>
             </view>
             <view class="agreement form-agreement">
-                <view class="check-box" :class="{ checked: agreed }" @click.stop="toggleAgreement"><u-icon v-if="agreed" name="checkmark" color="#fff" size="12"></u-icon></view>
-                <view class="agreement-text" @click="openAgreementOnly"><text>已阅读并同意</text><text class="agreement-link">《用户协议》</text><text>和</text><text class="agreement-link">《隐私政策》</text></view>
+                <view class="check-box" :class="{ checked: agreed }" @click.stop="toggleAgreement"><u-icon v-if="agreed"
+                        name="checkmark" color="#fff" size="12"></u-icon></view>
+                <view class="agreement-text">
+                    <text @click.stop="toggleAgreement">我已阅读并同意</text>
+                    <text class="agreement-link" @click.stop="openSingleAgreement('USER_SERVICE')">《用户协议》</text>
+                    <text>和</text>
+                    <text class="agreement-link" @click.stop="openSingleAgreement('PRIVACY')">《隐私政策》</text>
+                </view>
             </view>
         </view>
 
         <view v-if="showAgreement" class="modal-mask">
             <view class="agreement-modal">
-                <view class="modal-title">服务协议及隐私保护</view>
+                <view class="modal-title">{{ currentAgreement ? currentAgreement.name : '协议' }}</view>
                 <scroll-view scroll-y class="modal-body">
-                    <view class="modal-section-title">一、用户协议</view>
-                    <view class="modal-paragraph">欢迎使用术后康复管理服务。请您在注册和登录前仔细阅读<text class="modal-link">《用户协议》</text>。您点击“同意并注册”后，即可使用手机号验证码或账号密码登录平台。</view>
-                    <view class="modal-paragraph">1. 平台为患者、医生、客服、驻点及医院管理人员提供康复随访、病历查看、复诊预约、在线沟通等服务，具体功能以您实际开通的角色权限为准。</view>
-                    <view class="modal-paragraph">2. 您应保证注册、登录及使用服务时提交的信息真实、准确、完整，不得冒用他人手机号、账号或身份信息。</view>
-                    <view class="modal-paragraph">3. 您应妥善保管账号、密码、短信验证码及登录设备，不应将验证码、账号密码提供给他人使用。因主动泄露或保管不当造成的损失，由您自行承担。</view>
-                    <view class="modal-paragraph">4. 使用平台服务时，您应遵守法律法规和医疗服务秩序，不得发布违法违规内容，不得侵犯他人隐私，不得干扰系统正常运行。</view>
-                    <view class="modal-paragraph">5. 平台会根据服务需要对登录状态、操作记录、访问权限进行安全校验和留痕管理，以保障账号与医疗数据安全。</view>
-                    <view class="modal-section-title">二、隐私政策</view>
-                    <view class="modal-paragraph">请您同时仔细阅读<text class="modal-link">《隐私政策》</text>。我们重视您的个人信息和敏感个人信息保护。</view>
-                    <view class="modal-paragraph">1. 为完成注册登录、身份识别、康复管理、服务沟通和安全验证，我们会收集您的手机号码、账号信息、姓名、病历资料、康复记录、预约信息以及必要的设备和网络信息。</view>
-                    <view class="modal-paragraph">2. 病历、诊断、手术、康复情况等信息属于敏感个人信息。我们仅在提供医疗健康服务所必需的最小范围内收集和使用，并采取权限控制、身份校验、安全传输、操作留痕等措施进行保护。</view>
-                    <view class="modal-paragraph">3. 未经您的同意，我们不会向无关第三方共享您的个人信息；但法律法规另有规定、医疗服务所必需，或为保护生命健康安全所必需的情形除外。</view>
-                    <view class="modal-paragraph">4. 您可以依法查询、更正、补充、删除自己的个人信息，也可以申请注销账号或撤回授权。账号注销后，我们将按照法律法规要求处理或删除相关信息。</view>
-                    <view class="modal-paragraph">5. 如您不同意相关内容，将无法完成注册、登录及使用相关服务；您点击“不同意”将停留在当前页面。</view>
+                    <view class="modal-paragraph">
+                        {{ currentAgreement ? currentAgreement.content : '' }}
+                    </view>
                 </scroll-view>
                 <view class="modal-actions">
-                    <button class="modal-btn disagree-btn" @click="disagreeAgreement">不同意</button>
-                    <button class="modal-btn agree-btn" @click="agreeAgreement">同意并注册</button>
+                    <button class="modal-btn disagree-btn" @click="disagreeAgreement">关闭</button>
+                    <button v-if="pendingAction" class="modal-btn agree-btn" @click="agreeAgreement">同意</button>
                 </view>
             </view>
         </view>
+
     </view>
 </template>
+
 <script>
-import { postAuthSmsCodeApi, postAuthSmsLoginApi, postAuthLoginApi, postAuthWxLoginApi } from '@/api/frontApikit.js'
+import { getagreementsList, postAuthSmsCodeApi, postAuthSmsLoginApi, postAuthLoginApi, postAuthWxLoginApi } from '@/api/frontApikit.js'
 export default {
     data() {
-        return { stage: 'oneKey', loginMode: 'sms', phone: '', code: '', username: '', password: '', agreed: false, showAgreement: false, pendingAction: '', codeCountDown: 0, timer: null, loginLoading: false, smsSending: false }
+        return {
+            stage: 'oneKey', loginMode: 'sms', phone: '', code: '', username: 'admin', password: '1', agreed: false, showAgreement: false, pendingAction: '', codeCountDown: 0, timer: null, loginLoading: false, smsSending: false, agreementList: [],
+            currentAgreement: null
+        }
     },
     computed: {
         validPhone() { return /^1[3-9]\d{9}$/.test(String(this.phone).trim()) }
     },
     beforeDestroy() { this.clearTimer() },
-    onUnload() { this.clearTimer() },
+    onUnload() {
+        this.clearTimer()
+    },
+    onLoad() {
+        this.getData()
+    },
     methods: {
+        async getData() {
+            try {
+                const res = await getagreementsList()
+                this.agreementList = Array.isArray(res) ? res.filter(item => item.enabled === 1) : []
+                console.log(this.agreementList)
+            } catch (e) {
+                console.log('报错：', e)
+            }
+        },
+        /**
+         * 根据协议编码获取协议
+         */
+        getAgreementByCode(code) {
+            return this.agreementList.find(item => item.code === code)
+        },
+        /**
+         * 打开单份协议（区分：单纯查看 / 登录前确认）
+         * @param {string} code USER_SERVICE / PRIVACY
+         * @param {string} action 可选 'oneKey' / 'login'
+         */
+        openSingleAgreement(code, action = '') {
+            this.currentAgreement = this.getAgreementByCode(code)
+            if (!this.currentAgreement) {
+                this.showTip('协议内容加载失败')
+                return
+            }
+            this.pendingAction = action
+            this.showAgreement = true
+        },
+
         switchMode(mode) {
             this.loginMode = mode
         },
@@ -117,11 +167,19 @@ export default {
         handleOneKeyLogin() {
             if (this.loginLoading) return
             if (!this.agreed) {
-                this.pendingAction = 'oneKey'
-                this.showAgreement = true
+                // 一键登录：先打开协议确认，保存动作
+                const userAgree = this.getAgreementByCode('USER_SERVICE')
+                const privacyAgree = this.getAgreementByCode('PRIVACY')
+                if (!userAgree || !privacyAgree) {
+                    this.showTip('协议配置缺失')
+                    return
+                }
+                // 这里逻辑：如果你是要一次性确认两份，现有弹窗是单份；
+                // 原有UI是一次打开一份协议，你可以按需调整；
+                // 下面示例：先打开用户服务协议，标记 pendingAction
+                this.openSingleAgreement('USER_SERVICE', 'oneKey')
                 return
             }
-            // 一键登录直接走wxLogin，不执行表单校验validateForm
             this.wxLogin()
         },
         wxLogin() {
@@ -198,7 +256,6 @@ export default {
                 this.showTip('请输入正确手机号')
                 return
             }
-            // 获取验证码不校验协议，不弹窗
             this.smsSending = true
             try {
                 await postAuthSmsCodeApi({ phone: String(this.phone).trim() })
@@ -230,8 +287,8 @@ export default {
             if (this.loginLoading) return
             if (!this.validateForm()) return
             if (!this.agreed) {
-                this.pendingAction = 'login'
-                this.showAgreement = true
+                // 表单登录未勾选，唤起协议确认，保存 pendingAction = login
+                this.openSingleAgreement('USER_SERVICE', 'login')
                 return
             }
             this.handleLogin()
@@ -281,7 +338,7 @@ export default {
                 PATIENT: '/pages/index/home',
                 CS: '/pages/index/workBench',
                 CAREGIVER: '/pages/index/caregiverIndex',
-                DOCTOR: '/pages/index/doctorIndex', 
+                DOCTOR: '/pages/index/doctorIndex',
             }
             const url = roleUrlMap[role];
             console.log(url)
@@ -294,6 +351,7 @@ export default {
     }
 }
 </script>
+
 <style scoped>
 .login-page {
     min-height: 100vh;
@@ -321,7 +379,7 @@ export default {
     z-index: 1;
     min-height: 100vh;
     box-sizing: border-box;
-    padding: 400rpx 40rpx ;
+    padding: 400rpx 40rpx;
 }
 
 .page-title {
@@ -463,11 +521,11 @@ export default {
 }
 
 .form-page {
-    padding: 400rpx 40rpx ;
+    padding: 400rpx 40rpx;
 }
 
 .login-card {
-    padding: 40rpx 30rpx ;
+    padding: 40rpx 30rpx;
     border-radius: 24rpx;
     background: rgba(255, 255, 255, 0.96);
     box-shadow: 0 20rpx 60rpx rgba(0, 0, 0, 0.10);
@@ -544,7 +602,7 @@ export default {
     text-align: right;
     color: #7b8088;
     font-size: 26rpx;
-    
+
 }
 
 .modal-mask {
@@ -608,12 +666,12 @@ export default {
 
 .modal-btn {
     flex: 1;
-    height: 82rpx;
+    height: 60rpx;
     margin: 0;
     padding: 0;
     border-radius: 42rpx;
     font-size: 28rpx;
-    line-height: 82rpx;
+    line-height: 60rpx;
 }
 
 .disagree-btn {

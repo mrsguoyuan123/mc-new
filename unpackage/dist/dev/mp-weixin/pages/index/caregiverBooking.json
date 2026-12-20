@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "预约上门时间",
+  "navigationBarBackgroundColor": "#ffffff",
+  "usingComponents": {
+    "u-icon": "/uni_modules/uview-ui/components/u-icon/u-icon",
+    "u-toast": "/uni_modules/uview-ui/components/u-toast/u-toast",
+    "my-tabbar": "/components/myTabbar"
+  }
+}

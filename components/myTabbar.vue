@@ -63,13 +63,19 @@ export default {
       immediate: true
     }
   },
-  created() {
-  //  console.log('【created】开始请求消息')
-    if(this.role == 'PATIENT'){
+ created() {
+  if(this.role == 'PATIENT'){
     this.loadConversations()
-
+  }
+  uni.$on('refreshTabbarUnread', () => {
+    if (this.role === 'PATIENT') {
+      this.loadConversations()
     }
-  },
+  })
+},
+beforeDestroy() {
+  uni.$off('refreshTabbarUnread')
+},
   methods: {
     async loadConversations() {
       try {

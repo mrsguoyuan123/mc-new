@@ -1,0 +1,13 @@
+
+.my-tabbar.data-v-4d1e7065 {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background-color: #ffffff;
+  display: flex;
+  border-top: 1rpx solid #eeeeee;
+  z-index: 999;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+

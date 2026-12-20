@@ -1,4 +1,4 @@
-const BASE_URL = 'http://followup.ijunyuan.cn/api/v1';
+const BASE_URL = 'https://followup.ijunyuan.cn/api/v1';
 const LOGIN_PAGE_URL = '/pages/index/login';
 const ACCESS_TOKEN_KEY = 'accessToken';
 const LEGACY_TOKEN_KEY = 'token';
@@ -520,6 +520,21 @@ function uploadSingleFile(params) {
   });
 }
 
+function uploadMyProfileAvatar(params) {
+  params = params || {};
+  if (!params.filePath) {
+    return Promise.reject(createApiError(400, '请选择头像文件'));
+  }
+  return sendUploadFile({
+    url: '/me/profile/avatar',
+    filePath: params.filePath,
+    name: 'file',
+    timeout: params.timeout,
+    headers: params.headers,
+    auth: true
+  });
+}
+
 function uploadMultipleFiles(params) {
   params = params || {};
   const files = params.files || [];
@@ -866,6 +881,28 @@ export async function getPatientsByIdApi(params = {}) { return callApi("GET", "/
  * @param {string|number} params.id 患者 ID（列表行 id），必填
  */
 export async function getPatientsByIdProfileApi(params = {}) { return callApi("GET", "/patients/{id}/profile", params, {"pathNames":["id"],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+/**
+ * @name 患者附件列表
+ * @method GET
+ * @url /patients/{id}/attachments
+ * @param {Object} params 请求参数
+ * @param {string|number} params.id 患者 ID，必填
+ * @param {string} [params.category] 附件分类
+ * @param {number} [params.page] 页码
+ * @param {number} [params.pageSize] 每页条数
+ */
+export async function getPatientsByIdAttachmentsApi(params = {}) { return callApi("GET", "/patients/{id}/attachments", params, {"pathNames":["id"],"queryNames":["category","page","pageSize"],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+/**
+ * @name 登记患者附件
+ * @method POST
+ * @url /patients/{id}/attachments
+ * @param {Object} params 请求参数
+ * @param {string|number} params.id 患者 ID，必填
+ * @param {Object} params.data 附件元数据
+ */
+export async function postPatientsByIdAttachmentsApi(params = {}) { return callApi("POST", "/patients/{id}/attachments", params, {"pathNames":["id"],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
 /**
  * @name 修改患者（公司管理）
  * @method PUT
@@ -962,6 +999,30 @@ export async function getMeProfileApi(params = {}) { return callApi("GET", "/me/
  * @param {Object} params 请求参数
  */
 export async function putMeProfileApi(params = {}) { return callApi("PUT", "/me/profile", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+/**
+ * @name 上传我的头像
+ * @method POST
+ * @url /me/profile/avatar
+ * @desc multipart/form-data，文件字段名 file，支持 JPG/JPEG/PNG
+ * @param {Object} params 参数
+ * @param {string} params.filePath 本地图片路径，必填
+ */
+export async function postMeProfileAvatarApi(params = {}) { return uploadMyProfileAvatar(params); }
+
+/**
+ * @name 员工个人资料
+ * @method GET
+ * @url /me/account/profile
+ */
+export async function getMeAccountProfileApi(params = {}) { return callApi("GET", "/me/account/profile", params, {"pathNames":[],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+/**
+ * @name 编辑员工个人资料
+ * @method PUT
+ * @url /me/account/profile
+ * @param {Object} params.data 姓名、手机号、邮箱或头像
+ */
+export async function putMeAccountProfileApi(params = {}) { return callApi("PUT", "/me/account/profile", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
 /**
  * @name 我的病历
  * @method GET
@@ -1416,6 +1477,15 @@ export async function putManualServiceRequestsByIdApi(params = {}) { return call
  */
 export async function getReplyTemplatesApi(params = {}) { return callApi("GET", "/reply-templates", params, {"pathNames":[],"queryNames":["type","surgeryType"],"hasBody":false,"auth":true,"clearAuth":false}); }
 /**
+ * @name 群沟通反馈模板（常见问题回复）
+ * @method POST
+ * @url /reply-templates
+ * @desc 群沟通反馈模板（常见问题回复）
+ * @param {Object} params 请求参数
+ */
+export async function postReplyTemplatesApi(params = {}) { return callApi("POST", "/reply-templates", params, {"pathNames":[],"queryNames":["type","surgeryType"],"hasBody":true,"auth":true,"clearAuth":false}); }
+
+/**
  * @name 知识库问答列表（客服共享）
  * @method GET
  * @url /kb/entries
@@ -1808,6 +1878,33 @@ export async function getRiskAlertsSummaryApi(params = {}) { return callApi("GET
  * @param {Object} params 请求参数
  */
 export async function putRiskAlertsByIdApi(params = {}) { return callApi("PUT", "/risk-alerts/{id}", params, {"pathNames":["id"],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+/**
+ * @name 复查列表
+ * @method GET
+ * @url /cs/recheck-reminders
+ * @desc 风险提示列表（PC客服核心模块）
+ * @param {Object} params 请求参数
+ */
+export async function getrecheckRemindersApi(params = {}) { return callApi("GET", "/cs/recheck-reminders", params, {"pathNames":[],"queryNames":["status","level","source","page","pageSize"],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+/**
+ * @name 处理/关闭复查提示
+ * @method POST
+ * @url /cs/recheck-reminders
+ * @desc 处理/关闭风险提示
+ * @param {Object} params 请求参数
+ */
+export async function postrecheckRemindersApi(params = {}) { return callApi("POST", "/cs/recheck-reminders", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+/**
+ * @name 下一个陪诊
+ * @method GET
+ * @url /escort/active-service
+ * @desc 
+ * @param {Object} params 请求参数
+ */
+export async function getactiveServiceApi(params = {}) { return callApi("GET", "/escort/active-service", params, {"pathNames":[],"queryNames":["status","level","source","page","pageSize"],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+
 /**
  * @name 人员列表（客服/陪诊师/医生/医院管理；不返回 ADMIN）
  * @method GET
@@ -2234,6 +2331,16 @@ export async function getDoctorNotesUnreadCountsApi(params = {}) { return callAp
  */
 export async function putConversationsByIdDoctorsApi(params = {}) { return callApi("PUT", "/conversations/{id}/doctors", params, {"pathNames":["id"],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
 
+/**
+ * @name 查询会话群医生名单（V19/V22）
+ * @method GET
+ * @url /conversations/{id}/doctors
+ * @desc 返回后台已显式加入该群的医生库 ID 名单（dict_doctor.id），用于客服 @ 提醒选择医生
+ * @param {Object} params 请求参数
+ * @param {string|number} params.id 会话 ID，必填
+ */
+export async function getConversationsByIdDoctorsApi(params = {}) { return callApi("GET", "/conversations/{id}/doctors", params, {"pathNames":["id"],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+
 /* ---------- V21：通知红点与分类已读 ---------- */
 
 /**
@@ -2256,6 +2363,16 @@ export async function getNotificationsUnreadSummaryApi(params = {}) { return cal
  * @param {string} params.data.category 已读分类，必填，枚举 HEALTH|SYSTEM|DOCTOR_MENTION|DOCTOR_NOTE|ALL
  */
 export async function putNotificationsReadCategoryApi(params = {}) { return callApi("PUT", "/notifications/read-category", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+/**
+ * @name 消息中心的单条站内通知标记已读
+ * @method PUT
+ * @url /api/v1/notifications/{notificationId}/read
+ * @desc category 枚举 HEALTH|SYSTEM|DOCTOR_MENTION|DOCTOR_NOTE|ALL；聊天已读仍走 /conversations/{id}/read。
+ * @param {Object} params 请求参数
+ * @param {Object} params.data 请求体
+ * @param {string} params.data.category 已读分类，必填，枚举 HEALTH|SYSTEM|DOCTOR_MENTION|DOCTOR_NOTE|ALL
+ */
+export async function putNotificationsReadbyidApi(params = {}) { return callApi("PUT", "/notifications/{notificationId}/read", params, {"pathNames":["notificationId"],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
 
 /* ---------- V21：消息中心（需 message:manage 权限，默认公司管理员） ---------- */
 
@@ -2378,3 +2495,56 @@ export async function getPatientsHealthOverviewApi(params = {}) { return callApi
  * @param {string|number} params.id 患者 ID（列表行 id），必填
  */
 export async function getPatientsByIdHealthSnapshotApi(params = {}) { return callApi("GET", "/patients/{id}/health-snapshot", params, {"pathNames":["id"],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+/**
+ * @name 获取六餐
+ * @method GET
+ * @url /me/diet-six-meals
+ * @desc 
+ */
+export async function getPatientsByIDietApi(params = {}) { return callApi("GET", "/me/diet-six-meals", params, {"pathNames":["id"],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+/**
+ * @name 获取协议
+ * @method GET
+ * @url /app/login-agreements/all
+ * @desc 
+ */
+export async function getagreements(params = {}) { return callApi("GET", "/app/login-agreements/all", params, {"pathNames":[],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+
+
+/**
+ * @name 获取协议
+ * @method GET
+ * @url /app/login-agreements/
+ * @desc 
+ */
+export async function getagreementsList(params = {}) { return callApi("GET", "/app/login-agreements", params, {"pathNames":[],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+/**
+ * @name 获取复查时间
+ * @method GET
+ * @url /me/recheck-time
+ * @desc 
+ */
+export async function getrecheckTime(params = {}) { return callApi("GET", "/me/recheck-time", params, {"pathNames":[],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
+/**
+ * @name 提交复查时间
+ * @method PUT
+ * @url /me/recheck-time
+ * @desc 
+ */
+export async function putrecheckTime(params = {}) { return callApi("PUT", "/me/recheck-time", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+/**
+ * @name 地址转坐标
+ * @method    GET
+ * @url /amap/geocode
+ * @desc 
+ */
+export async function getAmapGeocode(params = {}) { return callApi("GET", "/amap/geocode", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+/**
+ * @name 坐标转地址
+ * @method    GET
+ * @url /amap/regeo
+ * @desc 
+ */
+export async function getAmapRegeo(params = {}) { return callApi("GET", "/amap/regeo", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }

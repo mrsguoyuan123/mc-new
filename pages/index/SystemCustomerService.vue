@@ -1,14 +1,37 @@
 <template>
 	<view class="page-doctorMine">
+		<view class="status-bar" :style="{ height: (statusBarHeight || 0) + 'px' }"></view>
+		<view class="custom-nav">
+
+			<view class="nav-back" @click="handleBack()">
+				<u-icon name="arrow-left" color="#222" size="36rpx"></u-icon>
+			</view>
+			<view class="nav-heading">
+				<text class="nav-title">我的</text>
+				<text class="nav-subtitle">{{ isEditing ? '修改后请点击保存' : '完善个人健康档案' }}</text>
+			</view>
+			<view class="nav-action" :class="{ 'is-disabled': saving || avatarUploading }" @click="handleNavAction">
+				<u-icon :name="isEditing ? 'checkmark' : 'edit-pen'" color="#ffffff" size="30rpx"></u-icon>
+				<text>{{ isEditing ? '保存' : '编辑' }}</text>
+			</view>
+			<view class="menu-space" :style="{ width: menuButton.width + 'px' }"></view>
+		</view>
 		<view class="content-wrap">
 			<!-- 顶部渐变区域 -->
 			<view class="top-wrap">
 				<view class="user-info">
-					<view v-if="userList.gender === '女'" class="avatar avatar-female"></view>
-					<view v-else class="avatar avatar-male"></view>
+					<view class="avatar" @click="handleAvatarClick">
+						<image v-if="avatarDisplay && !avatarError" class="avatar-image" :src="avatarDisplay"
+							mode="aspectFill" @error="handleAvatarError"></image>
+						<u-icon v-else name="account-fill" color="#2563eb" size="58rpx"></u-icon>
+						<view v-if="isEditing" class="camera-badge">
+							<u-loading-icon v-if="avatarUploading" color="#ffffff" size="18"></u-loading-icon>
+							<u-icon v-else name="camera-fill" color="#ffffff" size="24rpx"></u-icon>
+						</view>
+					</view>
 					<view class="user-right">
 						<view class="name-row">
-							<text class="username">{{ userList.name || '医生' }}</text>
+							<text class="username">{{ formatEmpty(form.name, '暂无') }}</text>
 
 						</view>
 						<view class="u-flex align-center flex-start">
@@ -18,18 +41,19 @@
 					</view>
 				</view>
 
-				<!-- <view v-if="!isEdit" class="edit-btn" @click="isEdit = true">编辑资料</view>
-            <view v-else class="action-group">
-                <view class="cancel-btn" @click="cancelEdit">取消</view>
-                <view class="save-btn" @click="saveProfile">保存</view>
-            </view> -->
 			</view>
 			<view class="card-row">
-
+				<view class="form-item">
+					<view class="label">姓名</view>
+					<input v-if="isEditing" v-model="form.name" class="value" placeholder="请输入姓名"
+						placeholder-class="input-placeholder" maxlength="30" />
+					<view v-else class="value">{{ formatEmpty(form.name, '暂无') }}</view>
+				</view>
 				<view class="form-item">
 					<view class="label">联系手机</view>
-					<input v-if="isEdit" class="value" v-model="form.phone" type="number" placeholder="手机号" />
-					<view v-else class="value">{{ form.phone || '-' }}</view>
+					<input v-if="isEditing" class="value" v-model="form.phone" type="number" maxlength="11"
+						placeholder="请输入手机号" placeholder-class="input-placeholder" />
+					<view v-else class="value">{{ formatEmpty(form.phone, '暂无') }}</view>
 				</view>
 				<!-- <view class="form-item">
 					<view class="label">实名状态</view>
@@ -37,6 +61,11 @@
 					<view class="value">已认证</view>
 				</view> -->
 
+				<view v-if="isEditing" class="edit-action-row">
+					<view class="cancel-edit-btn" @click="cancelEdit">取消</view>
+					<view class="save-edit-btn" :class="{ 'is-disabled': saving || avatarUploading }"
+						@click="submitProfile">{{ saving ? '保存中...' : '保存资料' }}</view>
+				</view>
 			</view>
 			<!-- <view class="btn-group">
 				<view class="func-btn" @click="showComingSoon('科室通知')">科室通知</view>
@@ -67,10 +96,14 @@
 <script>
 import myTabbar from "@/components/myTabbar.vue";
 import {
-	getMeProfileApi,
-	postAuthLogoutApi
+	getMeAccountProfileApi,
+	putMeAccountProfileApi,
+	postFilesUploadApi,
+	postAuthLogoutApi,
+	buildFileAccessUrl
 } from '@/api/frontApikit.js'
-
+import { formatEmpty } from '@/common/format.js'
+import { mapState } from 'vuex'
 export default {
 	components: {
 		myTabbar
@@ -82,9 +115,13 @@ export default {
 			logoutLoading: false,
 			saveLoading: false,
 			profileLoading: false,
-			isEdit: false, // 是否编辑模式
-			originForm: {}, // 原始数据，取消编辑用来回滚
+			saving: false,
+			isEditing: false,
+			avatarUploading: false,
+			avatarError: false,
+			editSnapshot: null,
 			form: {
+				avatar: '',
 				name: '',
 				gender: '',
 				phone: '',
@@ -100,6 +137,16 @@ export default {
 				prescriptionSignEnabled: 0
 			},
 
+		}
+	},
+	computed: {
+		...mapState([
+			'statusBarHeight',
+			'menuButton',
+			'safeMenuWidth'
+		]),
+		avatarDisplay() {
+			return this.resolveAvatarUrl(this.form.avatar)
 		}
 	},
 	onLoad() {
@@ -123,71 +170,107 @@ export default {
 			this.userList.gender = this.form.gender
 		},
 
-		// 保存
-		async saveProfile() {
-			if (this.saveLoading) return
+		formatEmpty,
+		handleBack() {
+			const pages = getCurrentPages()
+			if (pages.length > 1) {
+				uni.navigateBack({ delta: 1 })
+			} else {
+				uni.reLaunch({ url: '/pages/index/home' })
+			}
+		},
+		enterEdit() {
+			if (this.isEditing || this.saving || this.avatarUploading) return
+			this.editSnapshot = JSON.parse(JSON.stringify(this.form))
+			this.isEditing = true
+		},
+		handleNavAction() {
+			if (this.saving || this.avatarUploading) return
+			if (this.isEditing) {
+				this.submitProfile()
+			} else {
+				this.enterEdit()
+			}
+		},
+		async submitProfile() {
+			if (this.saving || this.avatarUploading) return
 			const message = this.validateProfile()
 			if (message) {
 				uni.showToast({ title: message, icon: 'none' })
 				return
 			}
+			this.saving = true
 			this.saveLoading = true
 			uni.showLoading({ title: '保存中...', mask: true })
 			try {
-				const payload = this.buildProfilePayload()
-				const res = await putDoctorProfileApi(payload)
-				const baseProfile = Object.assign({}, this.form, payload)
-				const profile = this.normalizeProfile(res, baseProfile)
-				this.form = profile
-				this.userList = Object.assign({}, this.userList, profile)
-				this.originForm = JSON.parse(JSON.stringify(this.form))
-				this.syncStoredProfile(profile)
-				this.isEdit = false
-				uni.showToast({ title: '保存成功' })
+				const payload = {
+					name: String(this.form.name || '').trim(),
+					phone: String(this.form.phone || '').trim()
+				}
+				await putMeAccountProfileApi(payload)
+				const profile = this.normalizeProfile(Object.assign({}, this.form, payload))
+				this.applyProfile(profile)
+				this.isEditing = false
+				this.editSnapshot = null
+				uni.showToast({ title: '保存成功', icon: 'success' })
 			} catch (error) {
-				uni.showToast({ title: '保存失败，请稍后重试', icon: 'none' })
+				uni.showModal({
+					title: '保存失败',
+					content: (error && error.message) || '请稍后重试',
+					showCancel: false
+				})
 			} finally {
+				this.saving = false
 				this.saveLoading = false
 				uni.hideLoading()
 			}
 		},
-		// 取消编辑，回滚数据
 		cancelEdit() {
-			this.form = JSON.parse(JSON.stringify(this.originForm || this.form))
-			this.userList = Object.assign({}, this.userList, this.form)
-			this.isEdit = false
+			if (this.saving || this.avatarUploading) return
+			const uploadedAvatar = this.form.avatar
+			if (this.editSnapshot) {
+				this.form = this.normalizeProfile(this.editSnapshot)
+				this.form.avatar = uploadedAvatar
+				this.userList = Object.assign({}, this.userList, this.form)
+			}
+			this.isEditing = false
+			this.editSnapshot = null
+			this.avatarError = false
 		},
 
 		async loadProfile() {
 			if (this.profileLoading) return
 			this.profileLoading = true
 			const localProfile = this.normalizeProfile(this.readCurrentUser())
-			this.form = localProfile
-			this.userList = localProfile
+			this.applyProfile(localProfile)
 			try {
-				const res = await getMeProfileApi()
-				console.log(999999999999, res)
-				const profile = this.normalizeProfile(res)
-				this.form = profile
-				this.userList = profile
-				this.originForm = JSON.parse(JSON.stringify(profile))
-				this.syncStoredProfile(profile)
+				const res = await getMeAccountProfileApi()
+				const profile = this.normalizeProfile(res, this.form)
+				this.applyProfile(profile)
 			} catch (error) {
-				this.originForm = JSON.parse(JSON.stringify(localProfile))
+				console.warn('[systemCustomerService] 员工资料加载失败', error)
 			} finally {
 				this.profileLoading = false
 			}
 		},
+		applyProfile(profile) {
+			this.form = this.normalizeProfile(profile)
+			this.userList = Object.assign({}, this.userList, this.form)
+			this.avatarError = false
+			this.syncStoredProfile(this.form)
+		},
 
 		normalizeProfile(source, fallback) {
 			const raw = source || {}
-			const profile = raw.profile || raw.doctor || raw.userInfo || raw.user || raw
+			const profile = raw.profile || raw.account || raw.staff || raw.userInfo || raw.user ||
+				(raw.data && typeof raw.data === 'object' ? raw.data : raw)
 			const form = Object.assign(this.createEmptyProfile(), fallback || {})
 			const keys = Object.keys(form)
 			keys.forEach(key => {
 				const value = profile[key]
 				if (value !== undefined && value !== null) form[key] = value
 			})
+			form.avatar = this.extractAvatar(profile) || form.avatar
 			form.name = profile.name || profile.doctorName || profile.realName || profile.nickname || profile.username || form.name
 			form.phone = profile.phone || profile.mobile || profile.contactPhone || form.phone
 			form.email = profile.email || profile.hospitalEmail || form.email
@@ -204,6 +287,7 @@ export default {
 
 		createEmptyProfile() {
 			return {
+				avatar: '',
 				name: '',
 				gender: '',
 				phone: '',
@@ -232,28 +316,119 @@ export default {
 		},
 
 		validateProfile() {
-			if (!this.form.name || !this.form.name.trim()) return '请填写医生姓名'
-			if (!this.form.gender) return '请选择性别'
+			if (!this.form.name || !this.form.name.trim()) return '请填写姓名'
 			if (this.form.phone && !/^1\d{10}$/.test(this.form.phone)) return '请输入正确的手机号'
-			if (this.form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) return '请输入正确的邮箱'
 			return ''
 		},
-
-		buildProfilePayload() {
-			const payload = Object.assign({}, this.form)
-			delete payload.certified
-			delete payload.prescriptionSignEnabled
-			payload.name = payload.name.trim()
-			payload.phone = payload.phone.trim()
-			payload.email = payload.email.trim()
-			payload.hospitalName = payload.hospitalName.trim()
-			payload.departmentName = payload.departmentName.trim()
-			payload.title = payload.title.trim()
-			payload.specialty = payload.specialty.trim()
-			payload.bio = payload.bio.trim()
-			return payload
+		extractAvatar(data) {
+			if (!data) return ''
+			if (typeof data === 'string') return data.trim()
+			if (typeof data !== 'object') return ''
+			return data.avatar || data.avatarUrl || data.headImg || data.headImage ||
+				data.fileUrl || data.url || data.path || ''
 		},
-
+		resolveAvatarUrl(value) {
+			const avatar = this.extractAvatar(value)
+			if (!avatar || typeof avatar !== 'string') return ''
+			const path = avatar.trim()
+			if (!path || /^(https?:|wss?:|wxfile:|blob:|data:)/i.test(path)) return path
+			if (path.indexOf('/api/') === 0) {
+				const apiBase = buildFileAccessUrl('')
+				const origin = apiBase.replace(/\/api\/v\d+\/?$/, '')
+				return origin + path
+			}
+			if (/^(files|uploads|avatar)\//i.test(path)) {
+				return buildFileAccessUrl('/' + (path.indexOf('avatar/') === 0 ? 'files/' : '') + path)
+			}
+			return buildFileAccessUrl(path.charAt(0) === '/' ? path : '/' + path)
+		},
+		handleAvatarError() {
+			this.avatarError = true
+		},
+		handleAvatarClick() {
+			if (!this.isEditing || this.avatarUploading || this.saving) return
+			uni.chooseImage({
+				count: 1,
+				sizeType: ['compressed'],
+				sourceType: ['album', 'camera'],
+				success: result => {
+					const filePath = result.tempFilePaths && result.tempFilePaths[0]
+					const file = result.tempFiles && result.tempFiles[0]
+					if (!filePath) return
+					const cleanPath = filePath.split('?')[0]
+					const extension = cleanPath.indexOf('.') > -1 ? cleanPath.split('.').pop().toLowerCase() : ''
+					if (extension && ['jpg', 'jpeg', 'png'].indexOf(extension) === -1) {
+						uni.showToast({ title: '仅支持 JPG、JPEG、PNG 格式', icon: 'none' })
+						return
+					}
+					if (file && file.size && file.size > 20 * 1024 * 1024) {
+						uni.showToast({ title: '头像不能超过20MB', icon: 'none' })
+						return
+					}
+					this.uploadAvatar(filePath)
+				},
+				fail: error => {
+					if (error && /cancel/i.test(String(error.errMsg || ''))) return
+					uni.showToast({ title: '选择头像失败，请检查相册或相机权限', icon: 'none' })
+				}
+			})
+		},
+		extractUploadedFileUrl(result) {
+			if (!result) return ''
+			if (typeof result === 'string') return result.trim()
+			if (Array.isArray(result)) {
+				for (let index = 0; index < result.length; index++) {
+					const url = this.extractUploadedFileUrl(result[index])
+					if (url) return url
+				}
+				return ''
+			}
+			if (typeof result !== 'object') return ''
+			const keys = ['url', 'fileUrl', 'avatarUrl', 'accessUrl', 'downloadUrl', 'path', 'filePath']
+			for (let index = 0; index < keys.length; index++) {
+				const value = result[keys[index]]
+				if (typeof value === 'string' && value.trim()) return value.trim()
+			}
+			if (result.dir && result.filename) {
+				return String(result.dir).replace(/\/$/, '') + '/' + result.filename
+			}
+			const nestedKeys = ['data', 'file', 'avatar', 'result']
+			for (let index = 0; index < nestedKeys.length; index++) {
+				if (result[nestedKeys[index]] && result[nestedKeys[index]] !== result) {
+					const url = this.extractUploadedFileUrl(result[nestedKeys[index]])
+					if (url) return url
+				}
+			}
+			return ''
+		},
+		async uploadAvatar(filePath) {
+			this.avatarUploading = true
+			uni.showLoading({ title: '头像上传中...', mask: true })
+			try {
+				const uploadResult = await postFilesUploadApi({
+					filePath,
+					name: 'file',
+					dir: 'avatar'
+				})
+				const avatar = this.extractUploadedFileUrl(uploadResult)
+				if (!avatar) throw new Error('头像上传地址解析失败')
+				await putMeAccountProfileApi({ avatar })
+				this.form.avatar = avatar
+				this.userList.avatar = avatar
+				this.avatarError = false
+				this.syncStoredProfile(this.form)
+				uni.showToast({ title: '头像更新成功', icon: 'success' })
+			} catch (error) {
+				uni.showModal({
+					title: '上传失败',
+					content: (error && error.message) || '请稍后重试',
+					showCancel: false
+				})
+			} finally {
+				this.avatarUploading = false
+				uni.hideLoading()
+			}
+		},
 		syncStoredProfile(profile) {
 			const stored = this.readCurrentUser()
 			uni.setStorageSync('userInfo', Object.assign({}, stored, profile))
@@ -314,17 +489,97 @@ export default {
 	background-color: #eef0f6;
 	max-width: 500px;
 	margin: 0 auto;
-	padding: 0 30rpx;
+	padding: 0;
 	min-height: 100vh;
 	box-sizing: border-box;
 	padding-bottom: calc(120rpx + var(--safe-area-inset-bottom));
 	padding-bottom: 80px;
-	padding-top: calc(60rpx + var(--status-bar-height));
+	/* padding-top: calc(60rpx + var(--status-bar-height)); */
 	position: relative;
 }
 
-.page-my>.content-wrap {
+.content-wrap {
 	flex: 1;
+	padding: 0 30rpx;
+}
+
+.status-bar {
+	width: 100%;
+	background: #ffffff;
+}
+
+.custom-nav {
+	height: 88rpx;
+	padding: 0 24rpx;
+	background: #ffffff;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+}
+
+.nav-back {
+	width: 64rpx;
+	height: 64rpx;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	flex-shrink: 0;
+}
+
+.nav-heading {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+
+.nav-title {
+	font-size: 30rpx;
+	line-height: 44rpx;
+	font-weight: 700;
+	color: #151922;
+}
+
+.nav-subtitle {
+	margin-top: 4rpx;
+	font-size: 20rpx;
+	line-height: 28rpx;
+	color: #9aa1ad;
+}
+
+.nav-action {
+	min-width: 132rpx;
+	height: 60rpx;
+	padding: 0 22rpx;
+	border-radius: 10rpx;
+	background: #2563eb;
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	box-sizing: border-box;
+}
+
+.nav-action text {
+	margin-left: 8rpx;
+	font-size: 24rpx;
+	font-weight: 600;
+}
+
+.menu-space {
+	height: 1px;
+	flex-shrink: 0;
+}
+
+.is-disabled {
+	opacity: 0.6;
+}
+
+.content-wrap {
+	padding-top: 22rpx;
 }
 
 .avatar {
@@ -333,24 +588,36 @@ export default {
 	border-radius: 50%;
 	margin-right: 22rpx;
 	border: 4rpx solid #fff;
-	overflow: hidden;
+	overflow: visible;
 	flex-shrink: 0;
-	background-size: cover;
-	background-position: center;
-	background-repeat: no-repeat;
+	background: #eaf2ff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	position: relative;
-	top: 0;
 	box-shadow: 0 10rpx 24rpx rgba(15, 23, 42, 0.12);
 }
 
-.avatar-male {
-
-	background-image: url("@/static/img/maleAvatar.png");
-
+.avatar-image {
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	display: block;
 }
 
-.avatar-female {
-	background-image: url("@/static/img/femaleAvatar.png");
+.camera-badge {
+	position: absolute;
+	right: -4rpx;
+	bottom: -4rpx;
+	width: 46rpx;
+	height: 46rpx;
+	border-radius: 50%;
+	background: #2563eb;
+	border: 4rpx solid #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
 }
 
 .user-info {
@@ -540,6 +807,45 @@ input.value {
 	height: 48rpx;
 	line-height: 48rpx;
 	color: #172033;
+}
+
+.input-placeholder {
+	color: #b0b7c3;
+}
+
+.edit-action-row {
+	display: flex;
+	justify-content: flex-end;
+	padding-top: 28rpx;
+}
+
+.cancel-edit-btn,
+.save-edit-btn {
+	font-size: 24rpx;
+
+
+	min-width: 132rpx;
+	height: 60rpx;
+	padding: 0 22rpx;
+	border-radius: 10rpx;
+
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	/* box-shadow: 0 8rpx 20rpx rgba(21, 93, 252, 0.2); */
+}
+
+.cancel-edit-btn {
+	margin-right: 18rpx;
+	color: #667085;
+	background: #f2f4f7;
+}
+
+.save-edit-btn {
+	color: #ffffff;
+	background: #2563eb;
 }
 
 textarea.value {

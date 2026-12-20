@@ -383,11 +383,7 @@ export default {
 		},
 		handleBack() {
 			const pages = getCurrentPages()
-			if (pages.length > 1) {
-				uni.navigateBack({ delta: 1 })
-			} else {
-				uni.reLaunch({ url: '/pages/index/home' })
-			}
+			uni.reLaunch({ url: '/pages/index/home' })
 		}
 	}
 }

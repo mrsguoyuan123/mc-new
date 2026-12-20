@@ -1,0 +1,130 @@
+
+.data-v-996b3902 .u-toast__content__text {
+	line-height: 1.4 !important;
+}
+
+/*成功卡片*/
+.success-card.data-v-996b3902 {
+	/* 	background-color: #ecfcf0;
+	border-radius: 24rpx; */
+	padding: 48rpx 32rpx;
+	text-align: center;
+	border: 1rpx solid #c8f2d4;
+	margin-bottom: 32rpx;
+}
+.icon-wrap.data-v-996b3902 {
+	width: 96rpx;
+	height: 96rpx;
+	border-radius: 50%;
+	background-color: #08b852;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0 auto 24rpx;
+}
+.success-title.data-v-996b3902 {
+	font-size: 35rpx;
+	font-weight: bold;
+	color: #087d38;
+}
+.success-desc.data-v-996b3902 {
+	font-size: 25rpx;
+	color: #089944;
+	margin-top: 12rpx;
+}
+.time-card.data-v-996b3902 {
+	background-color: #ffffff;
+	border-radius: 24rpx;
+	padding: 40rpx 32rpx;
+}
+.card-title.data-v-996b3902 {
+	display: flex;
+	align-items: center;
+	font-size: 30rpx;
+	font-weight: bold;
+	margin-bottom: 32rpx;
+	color: #111;
+}
+.card-title text.data-v-996b3902 {
+	margin-left: 10rpx;
+}
+
+/*横向日期选择*/
+.date-scroll.data-v-996b3902 {
+	width: 100%;
+}
+.date-list.data-v-996b3902 {
+	display: flex;
+}
+.date-item.data-v-996b3902 {
+	min-width: 160rpx;
+	padding: 24rpx 12rpx;
+	border-radius: 20rpx;
+	background: #f7f8fa;
+	text-align: center;
+}
+.date-item.active.data-v-996b3902 {
+	background-color: #0066ff;
+}
+.date-item.active text.data-v-996b3902 {
+	color: #fff;
+}
+.week.data-v-996b3902 {
+	display: block;
+	font-size: 25rpx;
+	color: #666;
+}
+.day.data-v-996b3902 {
+	display: block;
+	font-size: 30rpx;
+	font-weight: bold;
+	margin-top: 8rpx;
+}
+.label-text.data-v-996b3902 {
+	font-size: 30rpx;
+	color: #666;
+	margin: 36rpx 0 24rpx;
+}
+.time-slot-wrap.data-v-996b3902 {
+	display: flex;
+}
+.slot-item.data-v-996b3902 {
+	flex: 1;
+	background: #f7f8fa;
+	text-align: center;
+	padding: 28rpx 10rpx;
+	border-radius: 20rpx;
+	font-size: 30rpx;
+	font-weight: bold;
+	color: #909399;
+}
+.slot-item.active.data-v-996b3902 {
+	background: #eff6ff;
+	color: #155dfc;
+	border: 1px solid #155dfc;
+}
+.tip-row.data-v-996b3902 {
+	margin-top: 40rpx;
+	display: flex;
+	align-items: start;
+}
+.tip-text.data-v-996b3902 {
+	flex: 1;
+	margin-left: 10rpx;
+	font-size: 26rpx;
+	color: #909399;
+	line-height: 1.6;
+}
+.bottom-btn-wrap.data-v-996b3902 {
+	margin-top: 60rpx;
+}
+.submit-btn.data-v-996b3902 {
+	width: 100%;
+	background: #0066ff;
+	color: #fff;
+	border-radius: 48rpx;
+	height: 96rpx;
+	font-size: 34rpx;
+	font-weight: 700;
+}
+

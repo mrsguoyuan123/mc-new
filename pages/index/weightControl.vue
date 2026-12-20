@@ -113,30 +113,36 @@
 				<view class="stat-grid">
 					<view class="stat-card">
 						<text class="stat-label">较上次</text>
-						<view :class="['stat-value', changeFromLast.direction]">
-							<text v-if="changeFromLast.direction == 'down'"
+						<view class="stat-value" :class="['stat-value', changeFromLast.direction]">
+							<text v-if="!changeFromLast.isEmpty && changeFromLast.direction == 'down'"
 								class="custom-icon custom-icon-trending-down icon-bold"
 								style="font-size:30rpx;color:#00a63e;"></text>
-							<text v-else class="custom-icon custom-icon-trending-up icon-bold"
+							<text
+								v-else-if="!changeFromLast.isEmpty && changeFromLast.direction == 'up'"
+								class="custom-icon custom-icon-trending-up icon-bold"
 								style="font-size:30rpx;color:#e11d48;"></text>
-							<text>{{ formatAbsChange(changeFromLast.value) }} kg</text>
+							<text :class="{ 'stat-empty': changeFromLast.isEmpty }">{{
+								changeText(changeFromLast) }}</text>
 						</view>
 					</view>
 					<view class="stat-card">
 						<text class="stat-label">较30天前</text>
-						<view :class="['stat-value', changeFromThirty.direction]">
-							<text v-if="changeFromLast.direction == 'down'"
+						<view class="stat-value" :class="['stat-value', changeFromThirty.direction]">
+							<text v-if="!changeFromThirty.isEmpty && changeFromThirty.direction == 'down'"
 								class="custom-icon custom-icon-trending-down icon-bold"
 								style="font-size:30rpx;color:#00a63e;"></text>
-							<text v-else class="custom-icon custom-icon-trending-up icon-bold"
+							<text
+								v-else-if="!changeFromThirty.isEmpty && changeFromThirty.direction == 'up'"
+								class="custom-icon custom-icon-trending-up icon-bold"
 								style="font-size:30rpx;color:#e11d48;"></text>
-							<text>{{ formatAbsChange(changeFromThirty.value) }} kg</text>
+							<text :class="{ 'stat-empty': changeFromThirty.isEmpty }">{{
+								changeText(changeFromThirty) }}</text>
 						</view>
 					</view>
 				</view>
 
 				<view class="trend-footer">
-					<text class="footer-muted">最近记录：{{ formatDate(latestRecord.time, 'MM月DD日') }}</text>
+					<text class="footer-muted">最近记录：{{ formatDate(latestRecord.createTime, 'MM月DD日') }}</text>
 					<view class="footer-source">
 						<text class="footer-muted">数据来源：</text>
 						<text class="footer-blue">{{ latestRecord.source === 'MANUAL' ? '手动记录' : '体脂秤同步' }}</text>
@@ -300,6 +306,7 @@ import {
 	postMeDevicesApi,
 	deleteMeDevicesByIdApi
 } from '@/api/frontApikit.js'
+import { formatEmpty } from '@/common/format.js'
 
 export default {
 	data() {
@@ -328,39 +335,53 @@ export default {
 		}
 	},
 	computed: {
-		// 倒序：最新的排在数组最前面
-		sortedRecords() {
+		// 原始列表按时间倒序（新的在前）
+		timeSortedRecords() {
 			const list = this.weightRecords.slice().sort((a, b) => {
-				const timeA = a.recordDate ? new Date(a.recordDate.replace(/-/g, '/')).getTime() : 0
-				const timeB = b.recordDate ? new Date(b.recordDate.replace(/-/g, '/')).getTime() : 0
-				return timeB - timeA
+				const tA = new Date(a.createTime).getTime()
+				const tB = new Date(b.createTime).getTime()
+				return tB - tA
 			})
-			const map = {}
-			const result = []
-			for (const item of list) {
+			return list
+		},
+
+		// 按天去重：同一天只保留最新一条（因为上面已经新的在前，第一天遇到的就是当天最新）
+		sortedRecords() {
+			const map = new Map()
+			for (const item of this.timeSortedRecords) {
 				if (!item.recordDate) continue
 				const dayKey = item.recordDate.split(' ')[0]
-				if (!map[dayKey]) {
-					map[dayKey] = true
-					result.push(item)
+				if (!map.has(dayKey)) {
+					map.set(dayKey, item)
 				}
 			}
-			return result
+			console.log(map)
+			return Array.from(map.values())
 		},
-		// 最新一条 sortedRecords[0]
 		latestRecord() {
 			return this.sortedRecords[0] || null
+		},
+		// 按天映射当天最新一条记录，key 为 yyyy-MM-dd
+		recordByDay() {
+			const map = {}
+			for (const item of this.sortedRecords) {
+				const dayKey = this.getDayKey(item.recordDate)
+				if (dayKey) {
+					map[dayKey] = item
+				}
+			}
+			return map
 		},
 		todayDate() {
 			return this.formatDate(new Date(), 'YYYY-MM-DD')
 		},
 		filteredRecords() {
 			if (!this.latestRecord) return []
-			const end = new Date(this.latestRecord.recordDate.replace(/-/g, '/')).getTime()
+			const end = new Date(this.latestRecord.recordDate).getTime()
 			const dayNum = Number(this.activeRange.replace('d', ''))
 			const start = end - (dayNum - 1) * 24 * 60 * 60 * 1000
 			return this.sortedRecords.filter(item => {
-				const time = new Date(item.recordDate.replace(/-/g, '/')).getTime()
+				const time = new Date(item.recordDate).getTime()
 				return time >= start && time <= end
 			})
 		},
@@ -377,27 +398,15 @@ export default {
 		chartAxis() {
 			const values = this.filteredRecords.map(item => item.weightKg)
 			if (!values.length) {
-				return {
-					min: 0,
-					max: 100,
-					step: 20
-				}
+				return { min: 0, max: 100, step: 20 }
 			}
 			const minValue = Math.min.apply(null, values)
 			const maxValue = Math.max.apply(null, values)
 			if (this.activeRange === '7d' && minValue >= 68.4 && maxValue <= 68.8) {
-				return {
-					min: 68.4,
-					max: 68.8,
-					step: 0.2
-				}
+				return { min: 68.4, max: 68.8, step: 0.2 }
 			}
 			if (minValue >= 68 && maxValue <= 70.5) {
-				return {
-					min: 68,
-					max: 71,
-					step: 1
-				}
+				return { min: 68, max: 71, step: 1 }
 			}
 			const rawSpan = Math.max(maxValue - minValue, 1)
 			const span = Math.max(rawSpan * 1.25, 1.5)
@@ -419,9 +428,7 @@ export default {
 				color: ['#165cf5'],
 				padding: [12, 18, 0, 0],
 				enableScroll: false,
-				legend: {
-					show: false
-				},
+				legend: { show: false },
 				dataLabel: false,
 				dataPointShape: true,
 				xAxis: {
@@ -462,20 +469,16 @@ export default {
 						opacity: 0.14,
 						activeType: 'none'
 					},
-					tooltip: {
-						showCategory: true
-					}
+					tooltip: { showCategory: true }
 				}
 			}
 		},
 		changeFromLast() {
+			// sortedRecords 已按天去重（当天多条只保留最新一条），
+			// records[0] 为最新一天，records[1] 即不是当天的上一次记录
 			const records = this.sortedRecords
 			if (records.length < 2) {
-				return {
-					value: 0,
-					direction: 'flat',
-					arrow: ''
-				}
+				return this.emptyChange()
 			}
 			const diff = records[0].weightKg - records[1].weightKg
 			return this.buildChange(diff)
@@ -483,16 +486,19 @@ export default {
 		changeFromThirty() {
 			const records = this.sortedRecords
 			if (records.length < 2) {
-				return {
-					value: 0,
-					direction: 'flat',
-					arrow: ''
-				}
+				return this.emptyChange()
 			}
-			const diff = records[0].weightKg - records[records.length - 1].weightKg
+			const latest = records[0]
+			const targetKey = this.shiftDayKey(latest.recordDate, -30)
+			const targetRecord = this.recordByDay[targetKey]
+			if (!targetRecord) {
+				return this.emptyChange()
+			}
+			const diff = latest.weightKg - targetRecord.weightKg
 			return this.buildChange(diff)
 		}
 	},
+
 	created() {
 		this.getMeWeightRecordsApi();
 		// this.getDevicesList()
@@ -518,7 +524,7 @@ export default {
 					weightKg: this.latestRecord.weightKg,
 					source: this.latestRecord.source,
 					recordDate: this.latestRecord.recordDate,
-					changeFromLast: this.formatAbsChange(this.changeFromLast.value),
+					changeFromLast: this.changeFromLast.isEmpty ? formatEmpty('') : this.formatAbsChange(this.changeFromLast.value),
 					name: '体重动态',
 					type: 'card'
 				}
@@ -581,25 +587,26 @@ export default {
 		},
 		// 按 recordDate(yyyy-MM-dd) 分组：同天按接口返回顺序只留最后一条，其余调删除接口清理
 		async dedupeWeightRecords(records) {
-			const keepIndexSet = new Set()
-			const dayLastIndexMap = {}
-			records.forEach((item, index) => {
-				if (!item || !item.recordDate) return
-				const dayKey = String(item.recordDate).split(' ')[0]
-				dayLastIndexMap[dayKey] = index
+			// 先按创建时间倒序，最新在前
+			const sorted = [...records].sort((a, b) => {
+				const tA = new Date(a.createTime).getTime()
+				const tB = new Date(b.createTime).getTime()
+				return tB - tA
 			})
-			Object.keys(dayLastIndexMap).forEach(dayKey => {
-				keepIndexSet.add(dayLastIndexMap[dayKey])
-			})
-			const keepList = []
+			const map = new Map()
 			const deleteList = []
-			records.forEach((item, index) => {
-				if (keepIndexSet.has(index)) {
-					keepList.push(item)
+			for (const item of sorted) {
+				if (!item.recordDate) continue
+				const dayKey = item.recordDate.split(' ')[0]
+				if (!map.has(dayKey)) {
+					map.set(dayKey, item)
 				} else {
+					// 同一天已经保留过一条（更晚），其余加入删除列表
 					deleteList.push(item)
 				}
-			})
+			}
+			const keepList = Array.from(map.values())
+
 			if (!deleteList.length) return keepList
 			let deletedCount = 0
 			for (const item of deleteList) {
@@ -615,6 +622,7 @@ export default {
 			}
 			return keepList
 		},
+
 		// 新增体重记录
 		async postMeWeightRecordsApi(payload) {
 			try {
@@ -778,6 +786,31 @@ export default {
 				clearTimeout(this.searchTimer)
 				this.searchTimer = null
 			}
+		},
+		// 无可用对比数据时的统一空态
+		emptyChange() {
+			return { value: null, direction: 'flat', arrow: '', isEmpty: true }
+		},
+		// 变化值展示：无数据走 formatEmpty 显示 '-'
+		changeText(change) {
+			if (!change || change.isEmpty) {
+				return formatEmpty('')
+			}
+			return this.formatAbsChange(change.value) + ' kg'
+		},
+		// 取 recordDate 的日期部分 yyyy-MM-dd
+		getDayKey(recordDate) {
+			if (!recordDate) return ''
+			return String(recordDate).split(' ')[0]
+		},
+		// 在 yyyy-MM-dd 基础上偏移天数，返回新的 yyyy-MM-dd
+		shiftDayKey(recordDate, offsetDays) {
+			const dayKey = this.getDayKey(recordDate)
+			if (!dayKey) return ''
+			const base = new Date(dayKey.replace(/-/g, '/') + ' 00:00:00')
+			if (isNaN(base.getTime())) return ''
+			base.setDate(base.getDate() + offsetDays)
+			return this.formatDate(base, 'YYYY-MM-DD')
 		},
 		buildChange(value) {
 			if (Math.abs(value) < 0.05) {
@@ -1241,6 +1274,11 @@ export default {
 
 .stat-value.flat {
 	color: #7f8a9d;
+}
+
+.stat-empty {
+	color: #9aa3b2;
+	font-weight: 700;
 }
 
 .trend-footer {

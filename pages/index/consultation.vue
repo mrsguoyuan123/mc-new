@@ -1,39 +1,27 @@
 <template>
 	<view class="chat-page">
-		<view class="top-bar">
-			<!-- 状态栏占位 -->
-			<view class="status-bar" :style="{ height: ((statusBarHeight + menuButton.height) || 0) + 'px' }"></view>
-			<!-- 自定义导航栏 -->
-			<view class="custom-nav">
-				<!-- 返回按钮 -->
-				<view class="nav-back" @click="handleBack()">
-					<u-icon name="arrow-left" color="#222" size="36rpx"></u-icon>
+		<view class="status-bar" :style="{ height: (statusBarHeight || 0) + 'px' }"></view>
+		<view class="custom-nav">
+
+			<view class="nav-back" @click="handleBack()">
+				<u-icon name="arrow-left" color="#222" size="36rpx"></u-icon>
+			</view>
+			<view class="nav-title">
+				<view style="margin-bottom: 10rpx;">{{ (currentConversation && currentConversation.name) ||
+					'我的私人医生团队' }}</view>
+				<view class="u-flex flex-start align-center mt-10">
+					<u-badge :isDot="true" type="success"></u-badge>
+					<view class="font-s font-info margin-left-5" style="font-weight: normal; font-size: 20rpx;">
+						团队在线响应中</view>
 				</view>
-				<!-- 中间标题 -->
-				<!-- <view :style="{marginRight: menuButton.width + 'px'}"> -->
-				<view class="nav-title">
-					<view>{{ (currentConversation && currentConversation.name) || '我的私人医生团队' }}</view>
-					<view class="u-flex flex-start align-center">
-						<u-badge :isDot="true" type="success"></u-badge>
-						<view class="font-s font-info margin-left-5">团队在线响应中</view>
-					</view>
-				</view>
-				<!-- 点击星星打开评价弹窗 -->
-				<!-- <view class="star-wrapper" @click="openEvaluation">
-					<u-icon name="star-fill" color="#d08700" size="40rpx"></u-icon>
-				</view> -->
-				<!-- 右侧按钮区域，可放多个按钮 -->
+			</view>
+			<view class="nav-action">
 				<u-tag text="团队在线" size="mini" plain plainFill>
 				</u-tag>
-				<!-- <view class="call-btn u-flex flex-start align-center" @click="requestManualService">
-					<text class="custom-icon custom-icon-Headset1 margin-right-5"
-						style="font-size:30rpx;color:#fff;"></text>
-					<view>{{ manualLoading ? '转接中...' : '转人工服务' }}</view>
-				</view> -->
 			</view>
-			<!-- <view :style="{ width: menuButton.width + 'px' }"></view> -->
-			<!-- </view> -->
+			<view class="menu-space" :style="{ width: menuButton.width + 'px' }"></view>
 		</view>
+	
 		<!-- 聊天消息滚动区域 -->
 		<scroll-view scroll-y class="chat-scroll" :scroll-top="scrollTop" @scrolltolower="onScrollToLower"
 			@scroll="onScrollHandler">
@@ -118,10 +106,10 @@
 												{{ msg.bloodGlucose }} mmol/L（{{ msg.bgLevel }}）。
 											</block>
 											<block v-else-if="msg.healthType === 'SLEEP'">
-												{{msg.description}}
+												{{ msg.description }}
 											</block>
 											<block v-else-if="msg.healthType === 'EXERCISE'">
-												{{msg.description}}
+												{{ msg.description }}
 											</block>
 											<block v-else-if="msg.healthType === 'DIET'">
 												今日摄入{{ msg.calories }}kcal，蛋白质{{ msg.protein }}g，膳食结构符合术后康复标准。
@@ -154,7 +142,7 @@
 			<view class="quick-btn-group">
 				<scroll-view scroll-x class="quick-scroll" :show-scrollbar="false">
 					<view class="quick-scroll-inner">
-						<view class="quick-btn active">咨询健康管理团队</view>
+						<!-- <view class="quick-btn active">咨询健康管理团队</view> -->
 						<view v-for="item in replyTemplates" :key="item.id" class="quick-btn"
 							@click="useReplyTemplate(item)">
 							{{ item.name || item.content }}
@@ -235,7 +223,7 @@
 				</u-button>
 			</view>
 		</u-popup>
-		<myTabbar :current="2"></myTabbar>
+		<!-- <myTabbar :current="2"></myTabbar> -->
 
 
 	</view>
@@ -1159,7 +1147,7 @@ export default {
 .chat-scroll {
 	flex: 1;
 	background-color: #f9fafb;
-	height: calc(100vh - 250px);
+	height: calc(100vh - 200px);
 }
 
 .tag-wrapper {
@@ -1295,6 +1283,8 @@ export default {
 	background: #ffffff;
 	font-size: 24rpx;
 	line-height: 1.6;
+	word-wrap: break-word;
+	word-break: break-all;
 }
 
 /* 22222222222222 */
@@ -1429,9 +1419,9 @@ export default {
 	/* bottom: 60px; */
 	left: 20rpx;
 	right: 20rpx;
-	bottom: 120rpx;
-	bottom: calc(120rpx + constant(safe-area-inset-bottom));
-	bottom: calc(120rpx + env(safe-area-inset-bottom));
+	bottom: 20rpx;
+	/* bottom: calc(120rpx + constant(safe-area-inset-bottom));
+	bottom: calc(120rpx + env(safe-area-inset-bottom)); */
 
 	/* height: 200rpx; */
 	/* margin-bottom: 30rpx; */

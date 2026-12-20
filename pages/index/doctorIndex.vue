@@ -94,11 +94,35 @@
 						</view>
 						<button class="btn-chat" @click="showMessage(item)">查看沟通记录</button>
 						<button class="btn-chat" @click="showNote(item)">客服留言</button>
-
 					</view>
 
-					<view class="surgery-name">{{ item.surgeryType || '手术方式待补充' }}</view>
-					<view v-if="item.diagnosis" class="diagnosis">诊断：{{ item.diagnosis }}</view>
+					<!-- 状态卡片：使用外层 item，不再二次循环 -->
+					<view class="status-card">
+						<view class="card-header">
+							<view class="title">近期状态</view>
+							<view class="time">{{ statusCard(item).cardTime || '暂无时间' }}</view>
+						</view>
+						<view class="grid-row">
+							<view class="item">
+								<view class="label">体重</view>
+								<view class="value">{{ statusCard(item).weight || '--' }}kg</view>
+							</view>
+							<view class="item">
+								<view class="label">血压</view>
+								<view class="value">{{ statusCard(item).bp || '--/-- mmHg' }}</view>
+							</view>
+						</view>
+						<view class="grid-row">
+							<view class="item">
+								<view class="label">血糖</view>
+								<view class="value">{{ statusCard(item).glucose || '--' }}mmol/L</view>
+							</view>
+							<view class="item">
+								<view class="label">睡眠</view>
+								<view class="value">{{ statusCard(item).sleep || '--' }}小时</view>
+							</view>
+						</view>
+					</view>
 
 					<view class="card-footer">
 						<view class="time-row">
@@ -111,6 +135,7 @@
 						</view>
 					</view>
 				</view>
+
 
 				<u-loadmore :status="loadmoreStatus" loadmore-text="上拉加载更多" loading-text="正在加载..." nomore-text="没有更多患者了"
 					@loadmore="loadMorePatients"></u-loadmore>
@@ -169,7 +194,7 @@
 							<view class="popup-sub-title">{{ patientName }} · PC 端客服沟通同步</view>
 						</view>
 					</view>
-					<u-icon name="close" size="30rpx" @click="showPopup = false"></u-icon>
+					<!-- <u-icon name="close" size="30rpx" @click="showPopup = false"></u-icon> -->
 				</view>
 
 				<!-- 留言列表 -->
@@ -227,7 +252,9 @@ import {
 	getDictDepartmentsApi,
 	getPatientsByIdDoctorNotesApi,
 	putDoctorNotesByIdReadApi,
-	getAuthMeApi
+	getAuthMeApi,
+	getDoctorPatientsByIdArchiveApi,
+	getMeScalesPsqiSubmissionsApi
 } from '@/api/frontApikit.js'
 
 export default {
@@ -237,6 +264,8 @@ export default {
 	},
 	data() {
 		return {
+			cardTime: '',
+			sleepHour: null,
 			doctorDictId: '',
 			patientName: "",
 			showPopup: false,
@@ -285,10 +314,79 @@ export default {
 			refreshing: false,
 			searchTimer: null,
 			messagePopupVisible: false,
-			activePatientId: ''
+			activePatientId: '',
+			fetchedArchiveIds: new Set(),
+			fetchedPsqiIds: new Set()
 		}
 	},
 	computed: {
+		// 这里改成接收 item 入参！不要直接依赖 this.item
+	statusCard() {
+  return (item) => {
+    const archive = item.archive || {}
+    const w = archive.weight || {}
+    const bgp = archive.bloodGlucosePressure || {}
+    const bpLatest = bgp.bloodPressure ? bgp.bloodPressure.latest : null
+    const gluLatest = bgp.glucose ? bgp.glucose.latest : null
+    const sleepInfo = item.sleepInfo
+
+    let weightVal = '--'
+    let weightTime = ''
+    if (w.latest && w.latest.weightKg != null) {
+      weightVal = w.latest.weightKg
+      weightTime = w.latest.date
+    }
+
+    let bpVal = '--/-- mmHg'
+    let bpTime = ''
+    if (bpLatest && bpLatest.sbp != null && bpLatest.dbp != null) {
+      bpVal = bpLatest.sbp + '/' + bpLatest.dbp + ' mmHg'
+      bpTime = bpLatest.date
+    }
+
+    let glucoseVal = '--'
+    let gluTime = ''
+    if (gluLatest && gluLatest.value != null && gluLatest.value !== '') {
+      glucoseVal = gluLatest.value
+      gluTime = gluLatest.date
+    }
+
+    let sleepVal = '--'
+    let sleepTime = ''
+    if (sleepInfo && sleepInfo.actualSleepHours != null) {
+      sleepVal = sleepInfo.actualSleepHours
+      sleepTime = this.formatDate(sleepInfo.createTime)
+    }
+
+    // 收集全部有效原始时间字符串
+    const rawTimes = [weightTime, bpTime, gluTime, sleepTime].filter(Boolean)
+
+    let cardTime = '暂无时间'
+    if (rawTimes.length) {
+      // 按时间戳比较，取最大
+      const latestRaw = rawTimes.reduce((a, b) => {
+        return new Date(a) > new Date(b) ? a : b
+      })
+      // 如果 latestRaw 还没经过 formatDate，在这里格式化；
+      // 注意：sleepTime 已经 format 过，其余三个要看你的 w.latest.date / bpLatest.date 是原始时间串还是已格式化
+      // 下面逻辑：如果是未格式化的原始时间，才格式化；已经格式化（sleep）直接用
+      if (latestRaw === sleepTime) {
+        cardTime = sleepTime
+      } else {
+        cardTime = this.formatDate(latestRaw)
+      }
+    }
+
+    return {
+      weight: weightVal,
+      bp: bpVal,
+      glucose: glucoseVal,
+      sleep: sleepVal,
+      cardTime
+    }
+  }
+},
+
 		priorityMap() {
 			return {
 				NORMAL: '普通留言',
@@ -325,12 +423,30 @@ export default {
 		this.clearSearchTimer()
 	},
 	methods: {
+		formatTime(dateStr) {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return ''
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  const h = String(d.getHours()).padStart(2, '0')
+  const min = String(d.getMinutes()).padStart(2, '0')
+  return `${y}-${m}-${day} ${h}:${min}`
+},
+		async bootstrap() {
+			try {
+				await Promise.allSettled([
+					this.loadDepartments()
+				])
+				await this.loadPatients(true)
+			} catch (e) {
+				console.error('bootstrap异常', e)
+			}
+		},
 		async getRole() {
 			try {
-
-				const result = await getAuthMeApi({
-
-				})
+				const result = await getAuthMeApi({})
 				this.doctorDictId = result.doctorDictId
 				console.log(22222222, result)
 			} catch (error) {
@@ -342,46 +458,17 @@ export default {
 			this.showPopup = true;
 			this.getPatientsByIdDoctorNotes(item)
 		},
-		async bootstrap() {
-			await Promise.all([
-				this.loadDepartments(),
-				this.loadPatients(true)
-			])
-		},
-		async handleMarkReply(item) {
-			// 标记已回复逻辑
-			console.log('标记回复：', item)
-			try {
-
-				const result = await putDoctorNotesByIdReadApi({
-					id: item.id
-				})
-
-				uni.showToast({
-					title: '已标记成功',
-					icon: 'success'
-				})
-				this.showPopup = false
-			} catch (error) {
-				console.log(error)
-			}
-		},
 		async getPatientsByIdDoctorNotes(item) {
 			try {
-				// console.log(item)
 				this.patientName = item.name
 				const result = await getPatientsByIdDoctorNotesApi({
 					patientId: item.id
 				})
-
 				this.doctorMessage = result.list;
-				// console.log(22222222222, this.doctorMessage)
-
 			} catch (error) {
 				console.log(error)
 			}
 		},
-
 		readCurrentUser() {
 			try {
 				const raw = uni.getStorageSync('userInfo')
@@ -391,6 +478,33 @@ export default {
 				return {}
 			}
 		},
+		// 新增：根据 patientId 获取最新 PSQI 睡眠时长
+		async fetchLatestSleepByPatientId(patientId) {
+			try {
+				const res = await getMeScalesPsqiSubmissionsApi({ patientId })
+				const data = res || {}
+				const list = this.extractList(data)
+				if (!list || list.length === 0) return null
+				const sorted = list.sort((a, b) => new Date(b.createTime) - new Date(a.createTime))
+				const latest = sorted[0]
+				let answers = {}
+				try {
+					answers = JSON.parse(latest.answersJson || '{}')
+				} catch {
+					answers = {}
+				}
+				// 兼容写法，去掉 ??
+				const actualSleepHours = answers.actualSleepHours || answers.q4 || null
+				return {
+					actualSleepHours,
+					createTime: latest.createTime
+				}
+			} catch (err) {
+				console.warn('PSQI单条异常', patientId, err)
+				return null
+			}
+		},
+
 
 		async loadDepartments() {
 			try {
@@ -412,7 +526,6 @@ export default {
 				this.departmentIndex = 0
 			}
 		},
-
 		normalizeDepartment(item, index) {
 			const source = item || {}
 			return {
@@ -420,7 +533,6 @@ export default {
 				name: source.name || source.departmentName || source.title || `科室${index + 1}`
 			}
 		},
-
 		uniqueById(list) {
 			const exists = {}
 			return list.filter(item => {
@@ -432,27 +544,100 @@ export default {
 				return true
 			})
 		},
-
+		getLatestRecord(records = []) {
+			if (!Array.isArray(records) || records.length === 0) return null
+			return records.sort((a, b) => new Date(b.updateTime) - new Date(a.updateTime))[0]
+		},
 		syncDepartmentIndex() {
 			const index = this.departmentList.findIndex(item => String(item.id) === String(this.departmentId || ''))
 			this.departmentIndex = index > -1 ? index : 0
 		},
-
 		async loadPatients(reset) {
 			if (this.listLoading) return
 			if (reset) {
 				this.page = 1
 				this.hasMore = false
+				this.fetchedArchiveIds = new Set()
+				this.fetchedPsqiIds = new Set()
 			}
 			this.listLoading = true
 			try {
 				const result = await getDoctorPatientsApi(this.buildQuery())
 				const pageData = this.normalizePageResult(result)
-				const nextList = pageData.list.map((item, index) => this.normalizePatient(item, index))
+				let nextList = pageData.list.map((item, index) => this.normalizePatient(item, index))
+				// ========== 新增：同页按id去重，保留最新 updateTime ==========
+				const getSafeDate = (v) => {
+					const d = new Date(v)
+					return Number.isNaN(d.getTime()) ? 0 : d.getTime()
+				}
+				const pageMap = new Map()
+				nextList.forEach(item => {
+					const key = String(item.id)
+					const old = pageMap.get(key)
+					if (!old || getSafeDate(item.updateTime) > getSafeDate(old.updateTime)) {
+						pageMap.set(key, item)
+					}
+				})
+				nextList = Array.from(pageMap.values())
+				// ==========================================================
+				// 即使 nextList 为空，也要往下走，结束 loading
+				const needFetchArchive = nextList.filter(p => !this.fetchedArchiveIds.has(p.id))
+				const needFetchPsqi = nextList.filter(p => !this.fetchedPsqiIds.has(p.id))
+
+				// 档案：单条捕获失败，不阻塞整批
+				if (needFetchArchive.length > 0) {
+					const batchSize = 5
+					for (let i = 0; i < needFetchArchive.length; i += batchSize) {
+						const batch = needFetchArchive.slice(i, i + batchSize)
+						const promises = batch.map(async (patient) => {
+							try {
+								const archiveRes = await getDoctorPatientsByIdArchiveApi({ id: patient.id })
+								return { id: patient.id, archive: archiveRes }
+							} catch (err) {
+								console.warn('档案获取失败', patient.id, err)
+								return { id: patient.id, archive: null }
+							}
+						})
+						const batchResult = await Promise.all(promises)
+						batchResult.forEach(r => {
+							const target = nextList.find(p => p.id === r.id)
+							if (target) target.archive = r.archive
+							this.fetchedArchiveIds.add(r.id)
+						})
+					}
+				}
+
+				// PSQI 睡眠：单条捕获，超时兜底，防止一条卡死全部
+				if (needFetchPsqi.length > 0) {
+					const batchSize = 5
+					for (let i = 0; i < needFetchPsqi.length; i += batchSize) {
+						const batch = needFetchPsqi.slice(i, i + batchSize)
+						const promises = batch.map(async (patient) => {
+							try {
+								const sleepInfo = await Promise.race([
+									this.fetchLatestSleepByPatientId(patient.id),
+									new Promise((_, reject) => setTimeout(() => reject('psqi timeout'), 5000))
+								])
+								return { id: patient.id, sleepInfo }
+							} catch (err) {
+								console.warn('PSQI 获取失败/超时', patient.id, err)
+								return { id: patient.id, sleepInfo: null }
+							}
+						})
+						const batchResult = await Promise.all(promises)
+						batchResult.forEach(r => {
+							const target = nextList.find(p => p.id === r.id)
+							if (target) target.sleepInfo = r.sleepInfo
+							this.fetchedPsqiIds.add(r.id)
+						})
+					}
+				}
+
 				this.patientList = this.page === 1 ? nextList : this.patientList.concat(nextList)
-				this.total = pageData.total
+				this.total = pageData.total;
 				this.hasMore = nextList.length > 0 && this.patientList.length < this.total
 			} catch (error) {
+				console.error('loadPatients 顶层异常：', error)
 				if (this.page > 1) this.page -= 1
 				this.hasMore = false
 				uni.showToast({
@@ -460,12 +645,12 @@ export default {
 					icon: 'none'
 				})
 			} finally {
+				// 无论成功失败、0条、超时，一定会关闭 loading
 				this.listLoading = false
 				this.refreshing = false
 				uni.stopPullDownRefresh()
 			}
 		},
-
 		buildQuery() {
 			return {
 				keyword: this.keyword.trim(),
@@ -477,7 +662,6 @@ export default {
 				pageSize: this.pageSize
 			}
 		},
-
 		normalizePageResult(result) {
 			const data = result || {}
 			if (Array.isArray(data)) return {
@@ -509,7 +693,6 @@ export default {
 				total
 			}
 		},
-
 		extractList(data) {
 			if (Array.isArray(data)) return data
 			if (!data) return []
@@ -520,7 +703,6 @@ export default {
 			if (data.page && Array.isArray(data.page.list)) return data.page.list
 			return []
 		},
-
 		normalizePatient(item, index) {
 			const source = item || {}
 			const gender = source.gender || source.sex || source.genderText || ''
@@ -545,46 +727,41 @@ export default {
 				surgeryType: source.surgeryType || source.surgeryName || source.operationType || source
 					.operationName || '',
 				surgeryDate: this.formatDate(source.surgeryDate || source.surgeryTime || source.operationDate),
-				diagnosis: source.diagnosis || source.diagnosisName || source.mainDiagnosis || ''
+				diagnosis: source.diagnosis || source.diagnosisName || source.mainDiagnosis || '',
+				archive: null,
+				sleepInfo: null
 			})
 		},
-
 		resetAndLoad() {
 			this.loadPatients(true)
 		},
-
 		onSearchInput() {
 			this.clearSearchTimer()
 			this.searchTimer = setTimeout(() => {
 				this.resetAndLoad()
 			}, 350)
 		},
-
 		clearKeyword() {
 			this.keyword = ''
 			this.resetAndLoad()
 		},
-
 		clearSearchTimer() {
 			if (this.searchTimer) {
 				clearTimeout(this.searchTimer)
 				this.searchTimer = null
 			}
 		},
-
 		onSortChange(e) {
 			this.sortIndex = Number(e.detail.value)
 			this.sort = this.sortIndex === 0 ? 'desc' : 'asc'
 			this.resetAndLoad()
 		},
-
 		onDepartmentChange(e) {
 			this.departmentIndex = Number(e.detail.value)
 			const department = this.departmentList[this.departmentIndex] || {}
 			this.departmentId = department.id || ''
 			this.resetAndLoad()
 		},
-
 		selectQuickDate(value) {
 			if (value === 'custom') {
 				this.openCustomDatePopup()
@@ -596,31 +773,26 @@ export default {
 			this.to = range.to
 			this.resetAndLoad()
 		},
-
 		openCustomDatePopup() {
 			this.customFrom = this.from || this.getMonthStartDate()
 			this.customTo = this.to || this.today
 			this.customDateVisible = true
 		},
-
 		closeCustomDatePopup() {
 			this.customDateVisible = false
 		},
-
 		onCustomFromChange(e) {
 			this.customFrom = e.detail.value
 			if (this.customTo && this.customFrom > this.customTo) {
 				this.customTo = this.customFrom
 			}
 		},
-
 		onCustomToChange(e) {
 			this.customTo = e.detail.value
 			if (this.customFrom && this.customTo < this.customFrom) {
 				this.customFrom = this.customTo
 			}
 		},
-
 		confirmCustomDate() {
 			if (!this.customFrom || !this.customTo) {
 				uni.showToast({
@@ -642,7 +814,6 @@ export default {
 			this.customDateVisible = false
 			this.resetAndLoad()
 		},
-
 		getQuickDateRange(value) {
 			if (value === 'all') return {
 				from: '',
@@ -655,19 +826,16 @@ export default {
 				to: this.formatDate(new Date())
 			}
 		},
-
 		handlePatientRefresh() {
 			this.refreshing = true
 			this.page = 1
 			this.loadPatients(true)
 		},
-
 		loadMorePatients() {
 			if (this.listLoading || !this.hasMore || this.messagePopupVisible) return
 			this.page += 1
 			this.loadPatients(false)
 		},
-
 		showMessage(patient) {
 			const item = patient || {}
 			this.activePatientId = item.id || item.patientId || ''
@@ -680,17 +848,14 @@ export default {
 			}
 			this.messagePopupVisible = true
 		},
-
 		closeMessagePopup() {
 			this.messagePopupVisible = false
 			this.activePatientId = ''
 		},
-
 		toNumber(value) {
 			const number = Number(value)
 			return Number.isFinite(number) ? number : 0
 		},
-
 		formatDate(value) {
 			if (!value) return ''
 			if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10)
@@ -701,16 +866,13 @@ export default {
 			const day = String(date.getDate()).padStart(2, '0')
 			return `${year}-${month}-${day}`
 		},
-
 		getMonthStartDate() {
 			const date = new Date()
 			return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`
 		},
-
 		formatDateDisplay(value) {
 			return value ? value.replace(/-/g, '/') : ''
 		},
-
 		routeTo(patientId) {
 			uni.navigateTo({
 				url: `/pages/index/myHealthRecord?id=${patientId}`
@@ -718,8 +880,8 @@ export default {
 		}
 	}
 }
-</script>
 
+</script>
 <style scoped>
 .page-doctor-index {
 	height: 100vh;
@@ -749,17 +911,17 @@ export default {
 }
 
 .title-wrap {
-	display: flex;
+	/* display: flex;
 	align-items: center;
-	gap: 12rpx;
+	gap: 12rpx; */
 }
 
-.icon-doc {
-	width: 12rpx;
+/* .icon-doc {
+	width: 36rpx;
 	height: 36rpx;
 	border-radius: 8rpx;
 	background: #2563eb;
-}
+} */
 
 .title {
 	font-size: 38rpx;
@@ -771,6 +933,7 @@ export default {
 	margin-top: 8rpx;
 	font-size: 24rpx;
 	color: #909399;
+	padding-left: 0;
 }
 
 .patient-count {
@@ -793,6 +956,7 @@ export default {
 	line-height: 36rpx;
 	font-weight: 700;
 	color: #2563eb;
+	margin: 0 10rpx;
 }
 
 .count-label {
@@ -893,7 +1057,7 @@ export default {
 .patient-scroll {
 	flex: 1;
 	/* min-height: 0; */
-	padding: 0 24rpx 150rpx;
+	padding: 0 24rpx 180rpx;
 	box-sizing: border-box;
 }
 
@@ -1304,7 +1468,85 @@ export default {
 	gap: 10rpx
 }
 
-/* /deep/ .uni-scroll-view-content {
-	min-height: 260rpx !important;
+.status-card {
+	background: #f0fcf4;
+	border-radius: 10rpx;
+	padding: 20rpx;
+	margin-top: 20rpx;
+}
+
+.card-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 24rpx;
+}
+
+.title {
+	font-size: 24rpx;
+	font-weight: bold;
+	color: #0f9d58;
+}
+
+.time {
+	font-size: 22rpx;
+	color: #0f9d58;
+}
+
+.grid-row {
+	display: flex;
+	gap: 20rpx;
+	margin-bottom: 20rpx;
+}
+
+.grid-row:last-child {
+	margin-bottom: 0;
+}
+
+.item {
+	flex: 1;
+    background: #fff;
+    border-radius: 5px;
+    padding: 10rpx 20rpx;
+    display: flex;
+    gap: 20rpx;
+    justify-content: flex-start;
+    align-items: center;
+}
+
+.label {
+	font-size: 22rpx;
+	color: #999;
+	/* margin-bottom: 12rpx; */
+}
+
+.value {
+	font-size: 24rpx;
+	font-weight: bold;
+	color: #111;
+}
+.page-doctor-index {
+  display: flex;
+  flex-direction: column;
+  /* 备选：如果 100vh 不准，改用 page 占满：height: 100%; 同时 pages 页面禁止默认滚动 */
+  height: 100vh;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.top-panel {
+  flex-shrink: 0;
+}
+.patient-scroll {
+  flex: 1;
+  height: 0;
+ 
+  box-sizing: border-box;
+  height: calc(100vh - 450rpx - var(--status-bar-height));
+}
+/* my-tabbar {
+  flex-shrink: 0;
 } */
+
+
+
 </style>

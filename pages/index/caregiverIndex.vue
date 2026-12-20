@@ -1,13 +1,13 @@
 <template>
 	<view class="caregiver-page">
 		<!-- 改动位置：顶部通知提示条 -->
-		<view class="notice-bar">
+		<!-- <view class="notice-bar">
 			<view class="notice-icon">
 				<u-icon name="bell-fill" color="#2563ff" size="18"></u-icon>
 			</view>
 			<text class="notice-text">{{ noticeText }}</text>
 			<text class="notice-link" @click="switchTab(2)">去处理</text>
-		</view>
+		</view> -->
 
 		<view v-if="pageLoading" class="state-block">
 			<u-loading-icon mode="circle" color="#2563ff" size="30"></u-loading-icon>
@@ -42,20 +42,68 @@
 			</view> -->
 
 			<!-- 改动位置：蓝色陪诊服务日历入口，排班数据来自 getEscortSchedulesApi -->
-			<view class="calendar-card" @click="goCalendar">
+			<!-- <view class="calendar-card" @click="goCalendar">
 				<view class="calendar-left">
 					<view class="calendar-icon">
 						<u-icon name="calendar-fill" color="#ffffff" size="25"></u-icon>
 					</view>
 					<view class="calendar-text">
+
 						<view class="calendar-title">陪诊服务日历</view>
 						<view class="calendar-desc">查看今日与未来排班动线</view>
 						<view class="calendar-sub">本月排班 {{ scheduleCount }} 项 · 累计服务 {{ profileStats.totalCount || 0 }}
 							人</view>
+
 					</view>
+
 				</view>
 				<u-icon name="arrow-right" color="#ffffff" size="19"></u-icon>
-			</view>
+			</view> -->
+
+		<view class="service-card" v-if="hasActiveBook">
+  <!-- 右上角状态标签 -->
+  <view class="status-tag">
+    {{ bookingStatusText }}
+  </view>
+
+  <!-- 头部图标 + 标题 -->
+  <view class="card-head">
+    <view class="bell-icon">
+      <text class="custom-icon custom-icon-stop_ringing" style="font-size:40rpx;color:#fff;"></text>
+    </view>
+    <view class="head-text">
+      <view class="tip-text">下一项服务</view>
+      <view class="title">{{ serviceTitle }}</view>
+      <view class="time-text">{{ serviceTimeText }}</view>
+    </view>
+  </view>
+
+  <!-- 地点+任务块 -->
+  <view class="info-block">
+    <view class="info-row">
+      <u-icon name="map" color="#fff" size="25rpx"></u-icon>
+      <text>{{ (this.activeBook.serviceAddress || '') + ' · ' + (this.activeBook.meetingPoint || '') }}</text>
+    </view>
+    <view class="info-row">
+      <text class="custom-icon custom-icon-briefcase-l" style="font-size:25rpx;color:#fff;"></text>
+      <text>{{ this.activeBook.precautions || '暂无备注' }}</text>
+    </view>
+  </view>
+
+  <!-- 底部按钮区 -->
+  <view class="card-footer">
+    <view class="btn-detail" @click="openOrderDetailPopup(bookingId)">
+      <text>查看服务详情</text>
+      <u-icon name="arrow-right" color="#2852ed" size="25rpx"></u-icon>
+    </view>
+    <view class="btn-calendar" @click="goCalendar">
+      <text class="custom-icon custom-icon-calendar1" style="font-size:25rpx;color:#fff;"></text>
+      <text>服务日历</text>
+    </view>
+  </view>
+</view>
+
+
 
 			<!-- 改动位置：用户列表 / 待服务 / 待接单 / 已服务 tab -->
 			<view class="tab-bar">
@@ -79,8 +127,7 @@
 					<u-button type="primary" size="mini" shape="circle" text="重新加载" @click="loadUsers"></u-button>
 				</view>
 
-				<view v-else v-for="(user, userIndex) in users"
-					:key="user.id" class="user-card"
+				<view v-else v-for="(user, userIndex) in users" :key="user.id" class="user-card"
 					@click="openChat(user)">
 					<view class="user-card-flex">
 						<view class="user-avatar-wrapper">
@@ -155,8 +202,7 @@
 				</view>
 
 				<view v-else>
-					<view v-for="(order, orderIndex) in orders" :key="order.id"
-						class="order-card">
+					<view v-for="(order, orderIndex) in orders" :key="order.id" class="order-card">
 						<view class="order-header">
 							<view class="order-avatar">
 								<u-icon name="account-fill" color="#2563ff" size="35"></u-icon>
@@ -177,19 +223,20 @@
 
 
 							<view class="action-row">
-								<u-button type="primary" size="mini" text="查看详情" :loading="actionLoading"
-									@click="openOrderDetail(order)"></u-button>
 
-								<u-button v-if="order.status === 'WAIT_ACCEPT'" type="warning" size="mini" text="接单"
+								<u-button v-if="order.status === 'CONFIRMED'" type="primary" size="small" text="用户资料"
+									:loading="actionLoading" @click="openPatientArchive(order)"></u-button>
+								<!-- @click="openOrderDetail(order)" -->
+								<u-button v-if="order.status === 'WAIT_ACCEPT'" type="warning" size="small" text="接单"
 									:loading="actionLoading" @click="acceptOrder(order)"></u-button>
 
-								<u-button v-if="order.status === 'CONFIRMED'" type="primary" size="mini" text="开始服务"
+								<u-button v-if="order.status === 'CONFIRMED'" type="primary" size="small" text="开始服务"
 									:loading="actionLoading" @click="startOrder(order)"></u-button>
 
 								<!-- IN_SERVICE 继续服务，绿色 type="success" -->
-								<u-button v-if="order.status === 'IN_SERVICE'" type="success" size="mini" text="继续服务"
+								<u-button v-if="order.status === 'IN_SERVICE'" type="success" size="small" text="继续服务"
 									:loading="actionLoading" @click="routeTo(order)"></u-button>
-
+								
 								<u-button v-if="order.status === 'COMPLETED'" type="info" size="mini" text="查看服务记录"
 									@click="openOrderDetail(order)"></u-button>
 							</view>
@@ -226,24 +273,24 @@
 				<view class="popup-title">填写服务记录</view>
 				<view class="form-label">身体恢复情况</view>
 				<textarea v-model="recordForm.recoveryDescription" class="form-textarea" maxlength="1024"
-					placeholder="请记录患者身体恢复情况、陪诊过程和完成情况" />
+	placeholder="请记录患者身体恢复情况、陪诊过程和完成情况"></textarea>
+
+
 
 				<view class="form-label">其他情况</view>
 				<view class="selector-row">
-					<view v-for="(item, situationIndex) in situationOptions"
-						:key="item.label" class="selector-item"
+					<view v-for="(item, situationIndex) in situationOptions" :key="item.label" class="selector-item"
 						:class="{ active: recordForm.otherSituation === item.value }"
 						@click="recordForm.otherSituation = item.value">{{ item.label }}</view>
 				</view>
 
 				<view class="form-label">特殊情况反馈</view>
 				<textarea v-model="recordForm.specialFeedback" class="form-textarea small" maxlength="1024"
-					placeholder="没有特殊情况可留空" />
+	placeholder="没有特殊情况可留空"></textarea>
 
 				<view class="form-label">任务完成情况</view>
 				<view class="selector-row">
-					<view v-for="(item, completeIndex) in completeOptions"
-						:key="item.value" class="selector-item"
+					<view v-for="(item, completeIndex) in completeOptions" :key="item.value" class="selector-item"
 						:class="{ active: recordForm.taskCompleted === item.value }"
 						@click="recordForm.taskCompleted = item.value">{{ item.label }}</view>
 				</view>
@@ -255,6 +302,12 @@
 				</view>
 			</view>
 		</caregiver-popup>
+		<patient-archive-pop :visible="archivePopupVisible" :order-id="activeOrderId"
+			:patient-id="activeArchivePatientId" :fallback-patient="activeArchivePatient"
+			@update:visible="archivePopupVisible = $event" @close="closePatientArchive" />
+
+		<caregiver-order-detail-pop v-if="orderDetailPopupVisible" :show="orderDetailPopupVisible" mode="bottom"
+			:round="24" :closeable="true" :order="currentDetailOrder" @close="closeOrderDetailPopup" />
 
 		<myTabbar :current="0"></myTabbar>
 	</view>
@@ -272,19 +325,38 @@ import {
 	getEscortSchedulesApi,
 	getEscortProfileStatsApi,
 	getMeConversationsApi,
+	getactiveServiceApi
 } from '@/api/frontApikit.js'
 import CaregiverPopup from '@/components/pop/caregiver-popup.vue'
 import MessagePop from '@/components/pop/messagePop.vue'
 import myTabbar from '@/components/myTabbar.vue'
+import PatientArchivePop from '@/components/pop/patientArchivePop.vue'
+import caregiverOrderDetailPop from '@/components/pop/caregiverOrderDetailPop.vue'
 
 export default {
 	components: {
 		CaregiverPopup,
 		MessagePop,
-		myTabbar
+		myTabbar,
+		PatientArchivePop,
+		caregiverOrderDetailPop
 	},
 	data() {
 		return {
+			serviceTypeMap: {
+				HOSPITAL_ESCORT: '院内陪诊',
+				FOLLOW_UP_ESCORT: '复诊陪诊',
+				EXAM_ESCORT: '检查陪同',
+				MEDICATION_PICKUP: '取药陪同',
+				HOME_ASSIST: '上门协助健康管理'
+			},
+			bookingStatusMap: {
+				WAIT_ACCEPT: '待接单',
+				CONFIRMED: '已确认',
+				IN_SERVICE: '服务中',
+				COMPLETED: '已完成',
+				CANCELLED: '已取消'
+			},
 			pageLoading: false,
 			usersLoading: false,
 			listLoading: false,
@@ -318,6 +390,15 @@ export default {
 			orderDetail: null,
 			recordPopupVisible: false,
 			currentRecordOrderId: '',
+			archivePopupVisible: false,
+			activeArchivePatientId: '',
+			patientId: '',
+			activeArchivePatient: {},
+			orderPopupVisible: false,
+			orderPatientId: '',
+			orderPatient: {},
+			orderDetailPopupVisible: false,
+			currentDetailOrder: {},
 			recordForm: {
 				recoveryDescription: '',
 				otherSituation: '',
@@ -363,10 +444,37 @@ export default {
 				IN_SERVICE: 'primary',
 				COMPLETED: 'success',
 				CANCELLED: 'info'
-			}
+			},
+			activeBook: {},
+			activeOrderId: ''
 		}
 	},
 	computed: {
+hasActiveBook() {
+    return !!this.activeBook && Object.keys(this.activeBook).length > 0
+  },
+  bookingId() {
+    return (this.activeBook.booking || {}).id
+  },
+  serviceTitle() {
+    const patientName = (this.activeBook.patient || {}).name || '未知患者'
+    const st = (this.activeBook.booking || {}).serviceType
+    const serviceName = this.serviceTypeMap[st] || '未知服务'
+    return `${patientName} · ${serviceName}`
+  },
+  bookingStatusText() {
+    const status = (this.activeBook.booking && this.activeBook.booking.status) || ''
+    return this.bookingStatusMap[status] || '-'
+  },
+  serviceTimeText() {
+    // 全部用 this，并且安全兜底，不要用 ?. 可选链
+    const booking = (this.activeBook || {}).booking || {}
+    const dateStr = booking.serviceDate || ''
+    const week = this.getWeekDay(dateStr)
+    const start = booking.startTime || ''
+    const end = booking.endTime || ''
+    return `${dateStr} ${week} · ${start}-${end}`
+  },
 		tabList() {
 			const pendingCount = Number(this.stats.pending || 0) + Number(this.stats.inService || 0)
 			return [{
@@ -451,7 +559,7 @@ export default {
 		this.currentUser = this.readCurrentUser()
 		this.currentMonth = this.formatMonth(new Date())
 		this.bootstrap();
-
+		this.getactiveService()
 	},
 	onShow() {
 		this.currentUser = this.readCurrentUser()
@@ -464,6 +572,46 @@ export default {
 		this.refreshAll()
 	},
 	methods: {
+		getWeekDay(dateStr) {
+  if (!dateStr) return ''
+  const weekMap = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return ''
+  return weekMap[d.getDay()]
+},
+		openPatientArchive(item) {
+  if (!item) return
+  // 适配 vxe-table raw，兜底
+  const row = item.raw || item
+  console.log(444444, item, row)
+
+  // patientId：给档案 profile
+  const patientId = row.patientId || row.id || ''
+  // orderId：陪诊预约单 id，传给子组件 orderId
+  const orderId = row.id || ''
+
+  this.activeArchivePatient = row
+  this.activeArchivePatientId = patientId
+  this.activeOrderId = orderId
+  // 删掉 this.patientId = patientId，避免污染
+  console.log('patientId:', patientId, 'orderId:', orderId)
+
+  this.archivePopupVisible = true
+},
+
+		closePatientArchive() {
+			this.archivePopupVisible = false
+			this.activeArchivePatientId = ''
+			this.activeArchivePatient = {}
+		},
+		openOrderDetailPopup(id) {
+			this.currentDetailOrder = { id: id }
+			this.orderDetailPopupVisible = true
+		},
+		closeOrderDetailPopup() {
+			this.orderDetailPopupVisible = false
+			this.currentDetailOrder = null
+		},
 		routeTo(item) {
 			console.log(item.id)
 			uni.switchTab({
@@ -515,6 +663,22 @@ export default {
 				this.loadUsers()
 			} else {
 				this.loadOrders(true)
+			}
+		},
+		// 获取当前陪诊
+		async getactiveService() {
+			try {
+				const data = await getactiveServiceApi()
+				// 如果后端返回 null / 空，赋值成带默认子对象的结构
+				this.activeBook = data ? {
+					...data,
+					patient: data.patient || {},
+					booking: data.booking || {}
+				} : {}
+				console.log(222222222, this.activeBook)
+			} catch (error) {
+				this.handleError(error, '统计信息加载失败')
+				this.activeBook = {}
 			}
 		},
 		// 获取工作台统计数字
@@ -1497,10 +1661,11 @@ export default {
 }
 
 .action-row {
-	/* display: flex; */
+	display: flex;
 	align-items: center;
+	flex-direction: column;
 	justify-content: flex-end;
-	flex-wrap: wrap;
+	/* flex-wrap: wrap; */
 	gap: 20rpx;
 	/* margin-top: 22rpx; */
 	/* padding-top: 20rpx; */
@@ -1509,7 +1674,7 @@ export default {
 
 .action-row .u-button {
 	width: inherit;
-	margin-bottom: 20rpx;
+	/* margin-bottom: 20rpx; */
 }
 
 .record-popup {
@@ -1632,5 +1797,115 @@ export default {
 
 .row-message text {
 	font-size: 28rpx;
+}
+
+.service-card {
+	position: relative;
+	margin: 24rpx 0;
+	padding: 40rpx 32rpx 32rpx;
+	border-radius: 32rpx;
+	background: linear-gradient(135deg, #3377ff, #2548e8);
+	color: #fff;
+	overflow: hidden;
+}
+
+.status-tag {
+	position: absolute;
+	top: 32rpx;
+	right: 32rpx;
+	padding: 10rpx 20rpx;
+	/* padding: 12rpx 24rpx; */
+	background: rgba(255, 255, 255, 0.22);
+	border-radius: 999rpx;
+	font-size: 24rpx;
+}
+
+.card-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 24rpx;
+}
+
+.bell-icon {
+	width: 88rpx;
+	height: 88rpx;
+	border-radius: 24rpx;
+	background: rgba(255, 255, 255, 0.18);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 40rpx;
+	flex-shrink: 0;
+}
+
+.tip-text {
+	font-size: 25rpx;
+	opacity: 0.9;
+	margin-bottom: 12rpx;
+}
+
+.card-head .title {
+	font-size: 28rpx;
+	font-weight: bold;
+	margin: 16rpx 0;
+}
+
+.time-text {
+	font-size: 24rpx;
+	opacity: 0.9;
+}
+
+.info-block {
+	margin-top: 32rpx;
+	padding: 20rpx 30rpx;
+	border-radius: 20rpx;
+	background: rgba(255, 255, 255, 0.15);
+}
+
+.info-row {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	font-size: 25rpx;
+	line-height: 1.6;
+}
+
+.info-row+.info-row {
+	margin-top: 16rpx;
+}
+
+.card-footer {
+	display: flex;
+	gap: 20rpx;
+	margin-top: 40rpx;
+}
+
+.btn-detail {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8rpx;
+	/* padding: 28rpx; */
+	background: #fff;
+	color: #2852ed;
+	border-radius: 999rpx;
+	font-size: 25rpx;
+	font-weight: 500;
+	height: 60rpx;
+	line-height: 60rpx;
+}
+
+.btn-calendar {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	/* padding: 28rpx 32rpx; */
+	background: rgba(255, 255, 255, 0.2);
+	border-radius: 999rpx;
+	font-size: 25rpx;
+	height: 60rpx;
+	line-height: 60rpx;
+	padding: 0 30rpx;
 }
 </style>

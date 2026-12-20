@@ -1,125 +1,209 @@
 <template>
 	<view>
-	<u-popup :show="true" mode="right" :round="0" :zIndex="10080" :safeAreaInsetBottom="false"
-		:closeOnClickOverlay="false" :mask-click="false">
-		<view class="full-chat-popup">
-			<view class="full-chat-header">
-				<view class="full-header-back" @click="close">
-					<u-icon name="arrow-left" color="#1f2937" size="22"></u-icon>
-				</view>
-				<view class="full-header-main">
-					<view class="full-title-row">
-						<text class="full-chat-title">{{ chatTitle }} · {{ groupDisplayName }}</text>
-						<view class="full-group-chip" :class="isReadonly ? 'readonly' : 'normal'">
-							<text>{{ groupStatusText }}</text>
+		<u-popup :show="true" mode="right" :round="0" :zIndex="10080" :safeAreaInsetBottom="false"
+			:closeOnClickOverlay="false" :mask-click="false">
+			<view class="full-chat-popup">
+				<view class="full-chat-header">
+					<view class="full-header-back" @click="close">
+						<u-icon name="arrow-left" color="#1f2937" size="22"></u-icon>
+					</view>
+					<view class="full-header-main">
+						<view class="full-title-row">
+							<text class="full-chat-title">{{ chatTitle }} · {{ groupDisplayName }}</text>
+							<view class="full-group-chip" :class="isReadonly ? 'readonly' : 'normal'">
+								<text>{{ groupStatusText }}</text>
+							</view>
+						</view>
+						<view class="full-chat-subtitle">{{ chatSubtitle }}</view>
+					</view>
+					<view class="full-header-actions">
+						<view class="full-archive-btn" @click="openArchivePopup">
+							<u-icon name="file-text" color="#2563ff" size="15"></u-icon>
+							<text>档案</text>
+						</view>
+						<view class="full-member-btn" @click="openMemberPopup">
+							<u-icon name="account-fill" color="#4b5563" size="18"></u-icon>
+							<text>群成员</text>
 						</view>
 					</view>
-					<view class="full-chat-subtitle">{{ chatSubtitle }}</view>
 				</view>
-				<view class="full-header-actions">
-					<view class="full-archive-btn" @click="openArchivePopup">
-						<u-icon name="file-text" color="#2563ff" size="15"></u-icon>
-						<text>档案</text>
-					</view>
-					<view class="full-member-btn" @click="openMemberPopup">
-						<u-icon name="account-fill" color="#4b5563" size="18"></u-icon>
-						<text>群成员</text>
+
+				<view class="full-role-row">
+					<text class="full-role-label">群角色：</text>
+					<scroll-view scroll-x class="full-role-scroll" :show-scrollbar="false" enhanced>
+						<view class="full-role-list">
+							<view v-for="item in roleChips" :key="item.key" class="full-role-chip" :class="item.key">
+								<u-icon :name="item.icon" :color="item.color" size="14"></u-icon>
+								<text>{{ item.label }}</text>
+							</view>
+						</view>
+					</scroll-view>
+					<view class="full-member-link" @click="openMemberPopup">
+						<text>查看全员</text>
 					</view>
 				</view>
-			</view>
-			
-			<view class="full-role-row">
-				<text class="full-role-label">群角色：</text>
-				<scroll-view scroll-x class="full-role-scroll" :show-scrollbar="false" enhanced>
-					<view class="full-role-list">
-						<view v-for="item in roleChips" :key="item.key" class="full-role-chip" :class="item.key">
-							<u-icon :name="item.icon" :color="item.color" size="14"></u-icon>
-							<text>{{ item.label }}</text>
+				<view v-if="isReadonly" class="readonly-notice">
+					<view class="readonly-notice-left">
+						<u-icon name="info-circle-fill" color="#d97706" size="17"></u-icon>
+						<text class="readonly-notice-text">当前为医生历史沟通记录查阅模式（只读）。您未加入该群，无发言及改动群配置权限。</text>
+					</view>
+					<text class="readonly-audit-text">已开启会话审计留痕</text>
+				</view>
+				<scroll-view scroll-y class="full-message-scroll" :scroll-into-view="chatScrollIntoView"
+					:scroll-with-animation="true">
+					<view v-if="chatMessagesLoading" class="full-chat-state">
+						<u-loading-icon mode="circle" color="#2563ff" size="26"></u-loading-icon>
+						<text class="full-state-text">历史消息加载中...</text>
+					</view>
+					<view v-else-if="!chatMessages.length" class="full-chat-state">
+						<u-icon name="chat" color="#b7c0d4" size="42"></u-icon>
+						<text class="full-state-text">{{ chatError || '暂无聊天消息，欢迎发起沟通' }}</text>
+					</view>
+					<view v-for="(msg, index) in chatMessages" :id="'chatMsg' + index" :key="msg.id"
+						class="full-msg-row" :class="[msg.type, { 'is-mention': msg.mentionMe }]">
+						<view v-if="msg.type === 'other'" class="full-msg-avatar other">
+							<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img">
+							</image>
+							<u-icon v-else name="account-fill" color="#2563ff" size="24"></u-icon>
+						</view>
+						<view class="full-msg-content">
+							<view class="full-sender-row" :class="msg.type">
+								<text class="full-sender-name">{{ msg.name }}</text>
+								<text v-if="msg.roleText" class="full-sender-role">{{ msg.roleText }}</text>
+								<text v-if="msg.mentionMe" class="full-mention-badge">@提醒</text>
+								<text class="full-sender-time">{{ msg.time }}</text>
+							</view>
+							<view class="full-bubble" :class="{ fail: msg.failed, 'mention-bubble': msg.mentionMe }">
+								<view class="bubble-content-wrap">
+									<view v-if="msg.mentionMe" class="mention-tip">@ 医生被@提醒，请优先查看</view>
+									<view class="content-row">
+										<text>{{ msg.content }}</text>
+
+									</view>
+									<view v-if="msg.isEdited" class="edited-row">
+										<view>
+											<text class="edited-mark">已编辑</text>
+											<text class="edited-mark">{{ formatDateTime(msg.editedAt) }}</text>
+
+										</view>
+
+										<text class="view-origin-btn" @click="openEditRecordPopup(msg)">查看原内容</text>
+									</view>
+								</view>
+								<!-- <text>{{ msg.content }}<text v-if="msg.isEdited" class="edited-mark">（已编辑）</text></text> -->
+							</view>
+							<view v-if="msg.type === 'mine'" class="full-mine-meta">
+								<text v-if="msg.sending">发送中</text>
+								<text v-else-if="msg.failed">发送失败</text>
+								<view v-if="canEditChatMessage(msg)" class="edit-message-btn"
+									@click="openEditMessage(msg)">
+									<u-icon name="edit-pen" color="#2563ff" size="14"></u-icon>
+									<text>编辑</text>
+								</view>
+							</view>
+						</view>
+						<view v-if="msg.type === 'mine'" class="full-msg-avatar mine">
+							<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img">
+							</image>
+							<u-icon v-else name="account-fill" color="#ffffff" size="26"></u-icon>
 						</view>
 					</view>
 				</scroll-view>
-				<view class="full-member-link" @click="openMemberPopup">
-					<text>查看全员</text>
-				</view>
-			</view>
-<view v-if="isReadonly" class="readonly-notice">
-				<view class="readonly-notice-left">
-					<u-icon name="info-circle-fill" color="#d97706" size="17"></u-icon>
-					<text class="readonly-notice-text">当前为医生历史沟通记录查阅模式（只读）。您未加入该群，无发言及改动群配置权限。</text>
-				</view>
-				<text class="readonly-audit-text">已开启会话审计留痕</text>
-			</view>
-			<scroll-view scroll-y class="full-message-scroll" :scroll-into-view="chatScrollIntoView"
-				:scroll-with-animation="true">
-				<view v-if="chatMessagesLoading" class="full-chat-state">
-					<u-loading-icon mode="circle" color="#2563ff" size="26"></u-loading-icon>
-					<text class="full-state-text">历史消息加载中...</text>
-				</view>
-				<view v-else-if="!chatMessages.length" class="full-chat-state">
-					<u-icon name="chat" color="#b7c0d4" size="42"></u-icon>
-					<text class="full-state-text">{{ chatError || '暂无聊天消息，欢迎发起沟通' }}</text>
-				</view>
-				<view v-for="(msg, index) in chatMessages" :id="'chatMsg' + index"
-					:key="msg.id" class="full-msg-row" :class="msg.type">
-					<view v-if="msg.type === 'other'" class="full-msg-avatar other">
-						<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img"></image>
-						<u-icon v-else name="account-fill" color="#2563ff" size="24"></u-icon>
-					</view>
-					<view class="full-msg-content">
-						<view class="full-sender-row" :class="msg.type">
-							<text class="full-sender-name">{{ msg.name }}</text>
-							<text v-if="msg.roleText" class="full-sender-role">{{ msg.roleText }}</text>
-							<text class="full-sender-time">{{ msg.time }}</text>
-						</view>
-						<view class="full-bubble" :class="{ fail: msg.failed }">
-							<view class="bubble-content-wrap">
- <view class="content-row">
-	 <text>{{ msg.content }}</text>
-	
- </view>
-  <view v-if="msg.isEdited" class="edited-row">
-	<view>
- <text class="edited-mark">已编辑</text>
-    <text class="edited-mark">{{formatDateTime(msg.editedAt)}}</text>
 
-	</view>
-   
-    <text class="view-origin-btn" @click="openEditRecordPopup(msg)">查看原内容</text>
-  </view>
-</view>
-							<!-- <text>{{ msg.content }}<text v-if="msg.isEdited" class="edited-mark">（已编辑）</text></text> -->
+				<view v-if="showInput && canWrite" class="full-chat-footer">
+					<view class="footer-inner">
+						<view v-if="normalizedRole === 'CS'" class="chat-template-btn" @click="showTemplate">
+							<!-- <u-icon name="bookmark" color="#229c62" size="22"></u-icon> -->
+
+							<text class="custom-icon custom-icon-book-open"
+								style="font-size:30rpx;color:#229c62;"></text>
+							<text class="btn-text">模板</text>
 						</view>
-						<view v-if="msg.type === 'mine'" class="full-mine-meta">
-							<text v-if="msg.sending">发送中</text>
-							<text v-else-if="msg.failed">发送失败</text>
-							<view v-if="canEditChatMessage(msg)" class="edit-message-btn" @click="openEditMessage(msg)">
-								<u-icon name="edit-pen" color="#2563ff" size="14"></u-icon>
-								<text>编辑</text>
+						<input v-model="chatInput" class="full-chat-input" :placeholder="inputPlaceholder"
+							confirm-type="send" cursor-spacing="18" :adjust-position="true" :hold-keyboard="true"
+							:disabled="!canWrite || chatSending || !activeConversationId" @confirm="sendChatMessage" />
+						<view class="send-btn"
+							:class="{ disabled: !canWrite || chatSending || !activeConversationId || !chatInput.trim() }"
+							@click="sendChatMessage">
+							<text class="custom-icon custom-icon-navigation" style="font-size:40rpx;color:#fff;"></text>
+						</view>
+					</view>
+					<view v-if="normalizedRole === 'CS'" class="mention-bar">
+						<!-- <view class="mention-entry" @click="openMentionPicker">
+							<text class="mention-at-symbol">@</text>
+							<text class="mention-entry-text">@ 提醒医生</text>
+						</view> -->
+						<scroll-view scroll-x class="mention-selected-scroll" :show-scrollbar="false" enhanced
+							v-if="selectedMentionDoctorIds.length">
+							<view class="mention-selected-list">
+								<view v-for="doctorId in selectedMentionDoctorIds" :key="doctorId"
+									class="mention-selected-chip">
+									<text>@{{ getMentionDoctorName(doctorId) }}</text>
+									<u-icon name="close" color="#f53f3f" size="12"
+										@click="removeMentionDoctor(doctorId)"></u-icon>
+								</view>
 							</view>
-						</view>
+						</scroll-view>
 					</view>
-					<view v-if="msg.type === 'mine'" class="full-msg-avatar mine">
-						<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img"></image>
-						<u-icon v-else name="account-fill" color="#ffffff" size="26"></u-icon>
-					</view>
-				</view>
-			</scroll-view>
-
-			<view v-if="showInput && canWrite" class="full-chat-footer">
-				<input v-model="chatInput" class="full-chat-input" :placeholder="inputPlaceholder" confirm-type="send"
-					cursor-spacing="18" :adjust-position="true" :hold-keyboard="true"
-					:disabled="!canWrite || chatSending || !activeConversationId" @confirm="sendChatMessage" />
-				<view class="send-btn"
-					:class="{ disabled: !canWrite || chatSending || !activeConversationId || !chatInput.trim() }"
-					@click="sendChatMessage">
-					<text class="custom-icon custom-icon-navigation" style="font-size:40rpx;color:#fff;"></text>
 				</view>
 			</view>
-		</view>
-	</u-popup>
+			<view class="template-panel" v-show="showTemplatePanel">
+				<view class="panel-header">
+					<text class="title">客服回复模板</text>
+					<view class="header-right">
+						<button size="mini" class="save-btn" @click="handleSaveAsTemplate">保存当前为模板</button>
+						<text class="close-icon" @click="showTemplatePanel = false">×</text>
+					</view>
+				</view>
+				<scroll-view class="template-scroll" scroll-y>
+					<view class="template-item" v-for="(item, idx) in templateList" :key="idx"
+						@click="onSelectTemplate(item)">
+						{{ item.content }}
+					</view>
+				</scroll-view>
+			</view>
+		</u-popup>
 
-		<u-popup :show="editMessagePopupVisible" mode="center" :round="24" :zIndex="10120"
-			:closeOnClickOverlay="false" :mask-click="false">
+		<u-popup :show="mentionPickerVisible" mode="bottom" :round="24" :zIndex="10130" @close="closeMentionPicker">
+			<view class="mention-picker">
+				<view class="mention-picker-header">
+					<text class="mention-picker-title">选择需要 @ 提醒的医生</text>
+					<u-icon name="close" color="#8a94a8" size="20" @click="closeMentionPicker"></u-icon>
+				</view>
+				<scroll-view scroll-y class="mention-picker-body">
+					<view v-if="mentionLoading" class="mention-picker-state">
+						<u-loading-icon mode="circle" color="#2563ff" size="24"></u-loading-icon>
+						<text>医生名单加载中...</text>
+					</view>
+					<view v-else-if="!mentionDoctors.length" class="mention-picker-state">
+						<text>该群暂无可 @ 的医生</text>
+					</view>
+					<view v-else>
+						<view v-for="doctor in mentionDoctors" :key="doctor.id" class="mention-doctor-card"
+							:class="{ selected: isDoctorSelected(doctor.id) }" @click="toggleMentionDoctor(doctor)">
+							<view class="mention-doctor-avatar">
+								<u-icon name="account-fill" color="#2563ff" size="22"></u-icon>
+							</view>
+							<view class="mention-doctor-info">
+								<text class="mention-doctor-name">{{ doctor.name }}</text>
+								<text v-if="doctor.dept" class="mention-doctor-dept">{{ doctor.dept }}</text>
+							</view>
+							<u-icon :name="isDoctorSelected(doctor.id) ? 'checkmark-circle-fill' : 'checkmark-circle'"
+								:color="isDoctorSelected(doctor.id) ? '#f53f3f' : '#c4c9d4'" size="22"></u-icon>
+						</view>
+					</view>
+				</scroll-view>
+				<view class="mention-picker-footer">
+					<u-button class="mention-picker-btn" plain text="取消" @click="closeMentionPicker"></u-button>
+					<u-button class="mention-picker-btn" type="primary"
+						:text="selectedMentionDoctorIds.length ? `确定（已选 ${selectedMentionDoctorIds.length}）` : '确定'"
+						@click="closeMentionPicker"></u-button>
+				</view>
+			</view>
+		</u-popup>
+
+		<u-popup :show="editMessagePopupVisible" mode="center" :round="24" :zIndex="10120" :closeOnClickOverlay="false"
+			:mask-click="false">
 			<view class="edit-chat-popup">
 				<view class="edit-chat-title">编辑群聊消息</view>
 				<view class="edit-original-box">
@@ -130,15 +214,15 @@
 					placeholder="请输入修改后的内容" cursor-spacing="20" :adjust-position="true" />
 				<view class="edit-tip">保存后将在群内标记“已编辑”，并记录修改人与时间留痕</view>
 				<view class="edit-actions">
-					<u-button class="edit-action-btn" plain  text="取消" @click="closeEditMessage"></u-button>
-					<u-button class="edit-action-btn" type="primary"  text="保存修改"
-						:loading="editSaving" @click="submitEditMessage"></u-button>
+					<u-button class="edit-action-btn" plain text="取消" @click="closeEditMessage"></u-button>
+					<u-button class="edit-action-btn" type="primary" text="保存修改" :loading="editSaving"
+						@click="submitEditMessage"></u-button>
 				</view>
 			</view>
 		</u-popup>
 
-		<u-popup :show="archivePopupVisible" mode="right" :round="0" :zIndex="10100"
-			:closeOnClickOverlay="false" :mask-click="false">
+		<u-popup :show="archivePopupVisible" mode="right" :round="0" :zIndex="10100" :closeOnClickOverlay="false"
+			:mask-click="false">
 			<view class="archive-popup">
 				<view class="side-popup-header">
 					<view class="side-title-wrap">
@@ -163,7 +247,8 @@
 					<template v-else>
 						<view class="archive-hero-card">
 							<view class="archive-hero-avatar">
-								<image v-if="patientProfile.avatar" :src="patientProfile.avatar" mode="aspectFill" class="full-avatar-img"></image>
+								<image v-if="patientProfile.avatar" :src="patientProfile.avatar" mode="aspectFill"
+									class="full-avatar-img"></image>
 								<u-icon v-else name="account-fill" color="#2563ff" size="38"></u-icon>
 							</view>
 							<view class="archive-hero-info">
@@ -180,12 +265,18 @@
 						<view class="archive-card">
 							<view class="archive-card-title">患者身份档案</view>
 							<view class="archive-grid">
-								<view class="archive-field"><text class="archive-label">患者姓名</text><text class="archive-value">{{ patientProfile.name }}</text></view>
-								<view class="archive-field"><text class="archive-label">性别</text><text class="archive-value">{{ patientProfile.genderText || '待补充' }}</text></view>
-								<view class="archive-field"><text class="archive-label">年龄/出生日期</text><text class="archive-value">{{ patientProfile.ageBirthText }}</text></view>
-								<view class="archive-field"><text class="archive-label">联系方式</text><text class="archive-value">{{ patientProfile.phone }}</text></view>
-								<view class="archive-field"><text class="archive-label">住院号</text><text class="archive-value strong">{{ patientProfile.inpatientNo }}</text></view>
-								<view class="archive-field"><text class="archive-label">就诊医院</text><text class="archive-value">{{ patientProfile.hospital }}</text></view>
+								<view class="archive-field"><text class="archive-label">患者姓名</text><text
+										class="archive-value">{{ patientProfile.name }}</text></view>
+								<view class="archive-field"><text class="archive-label">性别</text><text
+										class="archive-value">{{ patientProfile.genderText || '待补充' }}</text></view>
+								<view class="archive-field"><text class="archive-label">年龄/出生日期</text><text
+										class="archive-value">{{ patientProfile.ageBirthText }}</text></view>
+								<view class="archive-field"><text class="archive-label">联系方式</text><text
+										class="archive-value">{{ patientProfile.phone }}</text></view>
+								<view class="archive-field"><text class="archive-label">住院号</text><text
+										class="archive-value strong">{{ patientProfile.inpatientNo }}</text></view>
+								<view class="archive-field"><text class="archive-label">就诊医院</text><text
+										class="archive-value">{{ patientProfile.hospital }}</text></view>
 							</view>
 						</view>
 						<view class="archive-card">
@@ -206,14 +297,14 @@
 								<text class="archive-label">主刀/主管医生</text>
 								<text class="archive-value">{{ doctorInfoText || '待补充' }}</text>
 							</view>
-						
+
 							<!-- <view v-if="patientProfile.hasMedicalRecord === false" class="archive-empty-note">
 								<u-icon name="info-circle" color="#98a2b3" size="14"></u-icon>
 								<text>暂无病历内容，以上为患者基本档案信息</text>
 							</view> -->
 						</view>
-						<view  class="archive-card">
-								<view class="">
+						<view class="archive-card">
+							<view class="">
 								<text class="archive-label">既往病史</text>
 								<text class="archive-value">{{ pastMedicalHistoryText || '待补充' }}</text>
 							</view>
@@ -229,13 +320,15 @@
 				</view>
 			</view>
 		</u-popup>
-<view v-if="editRecordPopupVisible" class="self-mask" @click="closeEditRecordPopup"></view>
-		<u-popup :show="memberPopupVisible" mode="right" :round="0" :zIndex="10100"
-			:closeOnClickOverlay="false" :mask-click="false">
+		<view v-if="editRecordPopupVisible" class="self-mask" @click="closeEditRecordPopup"></view>
+		<u-popup :show="memberPopupVisible" mode="right" :round="0" :zIndex="10100" :closeOnClickOverlay="false"
+			:mask-click="false">
 			<view class="member-popup">
 				<view class="side-popup-header">
 					<view class="side-title-wrap">
-						<view class="side-title-icon blue"><u-icon name="account-fill" color="#2563ff" size="21"></u-icon></view>
+						<view class="side-title-icon blue"><u-icon name="account-fill" color="#2563ff"
+								size="21"></u-icon>
+						</view>
 						<text class="side-popup-title">群成员列表 ({{ conversationMembers.length }}人)</text>
 					</view>
 					<view class="side-close" @click="closeMemberPopup">
@@ -255,7 +348,9 @@
 					<view v-else>
 						<view v-for="(member, index) in conversationMembers" :key="member.id" class="member-list-card">
 							<view class="member-list-avatar">
-								<image v-if="member.avatar" :src="member.avatar" mode="aspectFill" class="full-avatar-img"></image>
+								<image v-if="member.avatar" :src="member.avatar" mode="aspectFill"
+									class="full-avatar-img">
+								</image>
 								<u-icon v-else name="account-fill" color="#2563ff" size="28"></u-icon>
 							</view>
 							<view class="member-list-info">
@@ -270,48 +365,40 @@
 				</scroll-view>
 			</view>
 		</u-popup>
-		<u-popup
-    :show="editRecordPopupVisible"
-    mode="center"
-    :mask="true"
-    :mask-close-able="true"
-    :round="24"
-    :zIndex="10130"
-    mask-style="background:rgba(0,0,0,0.55)"
-    @close="closeEditRecordPopup"
->
-    <view class="edit-record-popup">
-        <view class="record-header">
-            <u-icon name="clock" color="#2563ff" size="22"></u-icon>
-            <text class="record-title">消息变更记录与留痕</text>
-        </view>
-        <view class="record-item origin-item">
-            <text class="record-label">原始发送内容：</text>
-            <view class="record-text grey">{{ editRecordForm.originContent }}</view>
-        </view>
-        <view class="record-item current-item">
-            <text class="record-label">当前修改后内容：</text>
-            <view class="record-text blue">{{ editRecordForm.newContent }}</view>
-        </view>
-        <view class="record-info">
-            <view class="record-row">
-                <text class="record-label">编辑人：</text>
-                <text class="record-value">{{ editRecordForm.editorName }}</text>
-            </view>
-            <view class="record-row">
-                <text class="record-label">修改时间：</text>
-                <text class="record-value">{{ editRecordForm.editTime }}</text>
-            </view>
-            <view class="record-row">
-                <text class="record-label">留痕合规状态：</text>
-                <text class="green">已同步临床会话审计日志</text>
-            </view>
-        </view>
-        <view class="record-actions">
-            <u-button type="primary" text="知道了" @click="closeEditRecordPopup"></u-button>
-        </view>
-    </view>
-</u-popup>
+		<u-popup :show="editRecordPopupVisible" mode="center" :mask="true" :mask-close-able="true" :round="24"
+			:zIndex="10130" mask-style="background:rgba(0,0,0,0.55)" @close="closeEditRecordPopup">
+			<view class="edit-record-popup">
+				<view class="record-header">
+					<u-icon name="clock" color="#2563ff" size="22"></u-icon>
+					<text class="record-title">消息变更记录与留痕</text>
+				</view>
+				<view class="record-item origin-item">
+					<text class="record-label">原始发送内容：</text>
+					<view class="record-text grey">{{ editRecordForm.originContent }}</view>
+				</view>
+				<view class="record-item current-item">
+					<text class="record-label">当前修改后内容：</text>
+					<view class="record-text blue">{{ editRecordForm.newContent }}</view>
+				</view>
+				<view class="record-info">
+					<view class="record-row">
+						<text class="record-label">编辑人：</text>
+						<text class="record-value">{{ editRecordForm.editorName }}</text>
+					</view>
+					<view class="record-row">
+						<text class="record-label">修改时间：</text>
+						<text class="record-value">{{ editRecordForm.editTime }}</text>
+					</view>
+					<view class="record-row">
+						<text class="record-label">留痕合规状态：</text>
+						<text class="green">已同步临床会话审计日志</text>
+					</view>
+				</view>
+				<view class="record-actions">
+					<u-button type="primary" text="知道了" @click="closeEditRecordPopup"></u-button>
+				</view>
+			</view>
+		</u-popup>
 
 	</view>
 </template>
@@ -320,11 +407,15 @@
 import {
 	getConversationsApi,
 	getConversationsByIdApi,
+	getConversationsByIdDoctorsApi,
 	getConversationsByIdMessagesApi,
 	postConversationsByIdMessagesApi,
 	putConversationsByIdMessagesByMessageIdApi,
 	getDoctorPatientsByIdConversationApi,
-	getPatientsByIdProfileApi
+	getPatientsByIdProfileApi,
+	getAuthMeApi,
+	getReplyTemplatesApi,
+	postReplyTemplatesApi
 } from '@/api/frontApikit.js'
 
 export default {
@@ -354,12 +445,12 @@ export default {
 	data() {
 		return {
 			editRecordPopupVisible: false,
-editRecordForm: {
-  originContent: '',
-  newContent: '',
-  editorName: '',
-  editTime: ''
-},
+			editRecordForm: {
+				originContent: '',
+				newContent: '',
+				editorName: '',
+				editTime: ''
+			},
 			archivePopupVisible: false,
 			memberPopupVisible: false,
 			chatMessagesLoading: false,
@@ -380,48 +471,56 @@ editRecordForm: {
 			chatPollTimer: null,
 			chatScrollTimer: null,
 			currentUser: {},
+			doctorDictId: '',
+			mentionDoctors: [],
+			mentionPickerVisible: false,
+			mentionLoading: false,
+			selectedMentionDoctorIds: [],
 			editMessagePopupVisible: false,
 			editingMessage: null,
 			editForm: {
 				originalText: '',
 				newText: ''
-			}
+			},
+			showTemplatePanel: false,
+			inputText: '',
+			templateList: []
 		}
 	},
 	computed: {
 		// 【既往病史】拼接
-    pastMedicalHistoryText() {
-        const mr = this.patientProfile?.medicalRecord || {}
-        const list = []
-        if (mr.hypertension) list.push('高血压：' + mr.hypertension)
-        if (mr.heartDisease) list.push('心脏病：' + mr.heartDisease)
-        if (mr.diabetes) list.push('糖尿病：' + mr.diabetes)
-        if (mr.cerebrovascular) list.push('脑血管病：' + mr.cerebrovascular)
-        if (mr.respiratory) list.push('呼吸系统疾病：' + mr.respiratory)
-        if (mr.kidneyDisease) list.push('肾脏疾病：' + mr.kidneyDisease)
-        if (mr.liverDisease) list.push('肝脏疾病：' + mr.liverDisease)
-        if (mr.infectiousHistory) list.push('传染病史：' + mr.infectiousHistory)
-        if (mr.viralHepatitis) list.push('病毒性肝炎：' + mr.viralHepatitis)
-        if (mr.allergyHistory) list.push('过敏史：' + mr.allergyHistory)
-        if (mr.smokingDrinking) list.push('烟酒史：' + mr.smokingDrinking)
-        return list.length ? list.join('；') : '无既往特殊病史'
-    },
-    // 【既往手术史】
-    pastSurgeryHistoryText() {
-        const mr = this.patientProfile?.medicalRecord || {}
-        if (mr.surgeryHistory) return mr.surgeryHistory
-        // 同时也可以带上本次手术信息（patient里的手术）可选
-        // else if(this.patientProfile.surgeryInfo) return this.patientProfile.surgeryInfo
-        return '无既往手术史'
-    },
-    // 【主治医生 + 主诊（管床）医生】
-    doctorInfoText() {
-        const sr = this.patientProfile?.serviceRelations || {}
-        const arr = []
-        if (sr.doctor?.name) arr.push('责任医生：' + sr.doctor.name)
-        if (sr.attendingDoctor?.name) arr.push('主诊医师：' + sr.attendingDoctor.name)
-        return arr.length ? arr.join('；') : '暂未分配医生'
-    },
+		pastMedicalHistoryText() {
+			const mr = this.patientProfile?.medicalRecord || {}
+			const list = []
+			if (mr.hypertension) list.push('高血压：' + mr.hypertension)
+			if (mr.heartDisease) list.push('心脏病：' + mr.heartDisease)
+			if (mr.diabetes) list.push('糖尿病：' + mr.diabetes)
+			if (mr.cerebrovascular) list.push('脑血管病：' + mr.cerebrovascular)
+			if (mr.respiratory) list.push('呼吸系统疾病：' + mr.respiratory)
+			if (mr.kidneyDisease) list.push('肾脏疾病：' + mr.kidneyDisease)
+			if (mr.liverDisease) list.push('肝脏疾病：' + mr.liverDisease)
+			if (mr.infectiousHistory) list.push('传染病史：' + mr.infectiousHistory)
+			if (mr.viralHepatitis) list.push('病毒性肝炎：' + mr.viralHepatitis)
+			if (mr.allergyHistory) list.push('过敏史：' + mr.allergyHistory)
+			if (mr.smokingDrinking) list.push('烟酒史：' + mr.smokingDrinking)
+			return list.length ? list.join('；') : '无既往特殊病史'
+		},
+		// 【既往手术史】
+		pastSurgeryHistoryText() {
+			const mr = this.patientProfile?.medicalRecord || {}
+			if (mr.surgeryHistory) return mr.surgeryHistory
+			// 同时也可以带上本次手术信息（patient里的手术）可选
+			// else if(this.patientProfile.surgeryInfo) return this.patientProfile.surgeryInfo
+			return '无既往手术史'
+		},
+		// 【主治医生 + 主诊（管床）医生】
+		doctorInfoText() {
+			const sr = this.patientProfile?.serviceRelations || {}
+			const arr = []
+			if (sr.doctor?.name) arr.push('责任医生：' + sr.doctor.name)
+			if (sr.attendingDoctor?.name) arr.push('主诊医师：' + sr.attendingDoctor.name)
+			return arr.length ? arr.join('；') : '暂未分配医生'
+		},
 		normalizedRole() {
 			const role = String(this.role || 'CAREGIVER').toUpperCase()
 			if (role === 'DOCTOR') return 'DOCTOR'
@@ -498,9 +597,16 @@ editRecordForm: {
 	},
 	created() {
 		this.currentUser = this.readCurrentUser()
+		this.resolveDoctorDictId()
+		if (this.currentUser.role == 'CS') {
+			this.getTemplateList()
+
+		}
 	},
 	mounted() {
 		this.startChatPolling()
+
+
 	},
 	beforeDestroy() {
 		this.stopChatPolling()
@@ -510,25 +616,98 @@ editRecordForm: {
 		}
 	},
 	methods: {
+
+
+		async getTemplateList() {
+			try {
+				const res = await getReplyTemplatesApi({
+					terminal: 'MOBILE',
+					role: 'CS'
+				})
+				console.log('模板接口返回：', res)
+				this.templateList = res
+
+			} catch (error) {
+				console.error('拉取模板失败', error)
+			}
+		},
+
+		showTemplate() {
+			this.showTemplatePanel = true;
+
+		},
+		replaceTemplateVars(rawText) {
+			if (!rawText) return ''
+			const profile = this.patientProfile || {};
+			console.log(profile)
+			const map = {
+				'{{用户姓名}}': profile.name || '患者',
+				'{{复查时间}}': profile.recheckTime || '待确认'
+			}
+			let result = rawText
+			// for (const [placeholder, val] of Object.entries(map)) {
+			// 	result = result.replace(new RegExp(placeholder, 'g'), val)
+			// }
+			return result
+		},
+
+		onSelectTemplate(item) {
+			this.chatInput = this.replaceTemplateVars(item.content)
+		},
+
+		async handleSaveAsTemplate() {
+			const val = this.chatInput.trim()
+			if (!val) {
+				uni.showToast({ title: '输入内容不能为空', icon: 'none' })
+				return
+			}
+
+			// 格式化 yyyymmdd
+			const now = new Date()
+			const y = now.getFullYear()
+			const m = String(now.getMonth() + 1).padStart(2, '0')
+			const d = String(now.getDate()).padStart(2, '0')
+			const dateStr = `${y}${m}${d}`
+
+			try {
+				const data = {
+					"type": "通用",
+					"common": 1,
+					"terminalsJson": "[\"MOBILE\"]",
+					"rolesJson": "[\"CS\"]",
+					name: `移动端快速模板${dateStr}`,
+					content: val
+				}
+				const res = await postReplyTemplatesApi(data)
+				console.log('保存模板接口返回：', res)
+				uni.showToast({ title: '保存成功' })
+				await this.getTemplateList()
+			} catch (error) {
+				console.error('保存模板失败', error)
+				uni.showToast({ title: '保存失败，请重试', icon: 'none' })
+			}
+		},
+
+
 		openEditRecordPopup(msg) {
 			console.log(msg.raw)
-			
-  // 后端返回原始内容存在 msg.raw.originContent / msg.originalContent，这里兼容
-  this.editRecordForm.originContent = msg.raw?.originalText || msg.raw?.originalText || '暂无原始内容'
-  this.editRecordForm.newContent = msg.raw?.content
-  this.editRecordForm.editorName = msg.raw?.senderName 
-  this.editRecordForm.editTime = this.formatDateTime(msg.raw?.editedAt )
-  this.editRecordPopupVisible = true
-},
-closeEditRecordPopup() {
-  this.editRecordPopupVisible = false
-  this.editRecordForm = {
-    originContent: '',
-    newContent: '',
-    editorName: '',
-    editTime: ''
-  }
-},
+
+			// 后端返回原始内容存在 msg.raw.originContent / msg.originalContent，这里兼容
+			this.editRecordForm.originContent = msg.raw?.originalText || msg.raw?.originalText || '暂无原始内容'
+			this.editRecordForm.newContent = msg.raw?.content
+			this.editRecordForm.editorName = msg.raw?.senderName
+			this.editRecordForm.editTime = this.formatDateTime(msg.raw?.editedAt)
+			this.editRecordPopupVisible = true
+		},
+		closeEditRecordPopup() {
+			this.editRecordPopupVisible = false
+			this.editRecordForm = {
+				originContent: '',
+				newContent: '',
+				editorName: '',
+				editTime: ''
+			}
+		},
 
 		close() {
 			this.$emit('close')
@@ -547,6 +726,9 @@ closeEditRecordPopup() {
 			this.chatInput = ''
 			this.chatError = ''
 			this.chatScrollIntoView = ''
+			this.mentionDoctors = []
+			this.selectedMentionDoctorIds = []
+			this.mentionPickerVisible = false
 		},
 		async loadConversation(manualLoading) {
 			if (this.normalizedRole === 'CS') {
@@ -604,7 +786,6 @@ closeEditRecordPopup() {
 			if (!patientId) return ''
 			this.csResolving = true
 			try {
-				console.log(22222222222)
 				const result = await getConversationsApi({ page: 1, pageSize: 100 })
 				const list = this.extractList(result)
 				const matched = list.find(item =>
@@ -625,6 +806,7 @@ closeEditRecordPopup() {
 			if (!conversation.patientId && this.patientId) conversation.patientId = this.patientId
 			this.currentConversation = conversation
 			this.conversationMembers = this.extractMembers(conversation)
+			this.loadMentionDoctors()
 		},
 		async loadDoctorConversation() {
 			const result = await getDoctorPatientsByIdConversationApi({ id: this.activeConversationId })
@@ -652,21 +834,21 @@ closeEditRecordPopup() {
 				conversation.id = conversation.id || this.activeConversationId
 				this.currentConversation = conversation
 				this.conversationMembers = this.extractMembers(conversation)
-				
+
 				this.patientProfile = this.normalizePopupProfile(conversation.patient || conversation.patientInfo || conversation)
+				this.loadMentionDoctors()
 			} catch (error) {
 				this.currentConversation = Object.assign({ id: this.activeConversationId }, this.currentConversation || {})
 			}
 		},
 		async loadChatMessages(manualLoading) {
-			
+
 			if (!this.activeConversationId) return
 			if (manualLoading) this.chatMessagesLoading = true
 			try {
 				if (this.normalizedRole === 'DOCTOR') {
 					await this.loadDoctorConversation()
 				} else {
-					console.log(111111111111111)
 					const result = await getConversationsByIdMessagesApi({ id: this.activeConversationId, size: 50 })
 					this.applyMessages(this.extractList(result))
 				}
@@ -680,7 +862,7 @@ closeEditRecordPopup() {
 		applyMessages(list) {
 			const nextMessages = (list || []).map((item, index) => this.normalizeChatMessage(item, index))
 			const nextSignature = nextMessages.map(msg =>
-				[msg.id, msg.type, msg.name, msg.content, msg.isEdited ? 1 : 0, msg.time].join('~')
+				[msg.id, msg.type, msg.name, msg.content, msg.isEdited ? 1 : 0, msg.time, msg.mentionMe ? 1 : 0, (msg.mentionDoctorIds || []).join(',')].join('~')
 			).join('|')
 			if (nextSignature === this.chatMessagesSignature) return
 			this.chatMessages = nextMessages
@@ -778,6 +960,71 @@ closeEditRecordPopup() {
 			const conversation = this.currentConversation || {}
 			return conversation.patientId || conversation.patient_id || conversation.patientID || ''
 		},
+		// 拉取当前群已配置的医生名单，供客服发送 @ 提醒时选择
+		async loadMentionDoctors() {
+			if (this.normalizedRole !== 'CS' || !this.activeConversationId) return
+			this.mentionLoading = true
+			try {
+				const result = await getConversationsByIdDoctorsApi({ id: this.activeConversationId })
+				const list = this.extractList(result)
+				this.mentionDoctors = list.map((item, index) => this.normalizeMentionDoctor(item, index)).filter(item => item.id)
+			} catch (error) {
+				this.mentionDoctors = []
+			} finally {
+				this.mentionLoading = false
+			}
+		},
+		normalizeMentionDoctor(raw, index) {
+			if (raw === null || raw === undefined) return { id: '' }
+			if (typeof raw === 'number' || typeof raw === 'string') {
+				return { id: String(raw), name: '医生' + (index + 1) }
+			}
+			const source = raw || {}
+			const id = source.id || source.doctorId || source.doctorDictId || source.dictId || ''
+			const name = source.name || source.doctorName || source.staffName || source.realName ||
+				source.nickname || source.userName || ('医生' + (index + 1))
+			const dept = source.departmentName || source.deptName || source.department || source.title || ''
+			return { id: String(id), name, dept }
+		},
+		openMentionPicker() {
+			if (this.normalizedRole !== 'CS' || !this.canWrite || this.chatSending) return
+			if (!this.mentionDoctors.length) {
+				this.loadMentionDoctors().then(() => {
+					if (this.mentionDoctors.length) this.mentionPickerVisible = true
+					else uni.showToast({ title: '该群暂无可 @ 的医生', icon: 'none' })
+				})
+				return
+			}
+			this.mentionPickerVisible = true
+		},
+		closeMentionPicker() {
+			this.mentionPickerVisible = false
+		},
+		toggleMentionDoctor(doctor) {
+			if (!doctor || !doctor.id) return
+			const id = String(doctor.id)
+			const index = this.selectedMentionDoctorIds.indexOf(id)
+			if (index > -1) {
+				this.selectedMentionDoctorIds.splice(index, 1)
+			} else {
+				this.selectedMentionDoctorIds.push(id)
+			}
+		},
+		isDoctorSelected(id) {
+			return this.selectedMentionDoctorIds.indexOf(String(id)) > -1
+		},
+		removeMentionDoctor(id) {
+			const index = this.selectedMentionDoctorIds.indexOf(String(id))
+			if (index > -1) this.selectedMentionDoctorIds.splice(index, 1)
+		},
+		getMentionDoctorName(id) {
+			const matched = this.mentionDoctors.find(item => String(item.id) === String(id))
+			return matched ? matched.name : '医生'
+		},
+		clearMentionSelection() {
+			this.selectedMentionDoctorIds = []
+			this.mentionPickerVisible = false
+		},
 		async sendChatMessage() {
 			if (!this.showInput || !this.canWrite) return
 			const text = String(this.chatInput || '').trim()
@@ -792,6 +1039,7 @@ closeEditRecordPopup() {
 			if (this.chatSending) return
 			const senderType = this.getCurrentSenderType()
 			const clientSeq = senderType.toLowerCase() + '_' + Date.now() + '_' + Math.random().toString(16).slice(2)
+			const mentionDoctorIds = this.normalizedRole === 'CS' ? this.selectedMentionDoctorIds.slice() : []
 			const localMessage = {
 				id: clientSeq,
 				type: 'mine',
@@ -805,10 +1053,12 @@ closeEditRecordPopup() {
 				msgType: 'text',
 				isEdited: false,
 				content: text,
+				mentionDoctorIds,
+				mentionMe: false,
 				time: this.formatDateTime(new Date()),
 				sending: true,
 				failed: false,
-				raw: {}
+				raw: { extraJson: JSON.stringify({ mentionDoctorIds }) }
 			}
 			this.chatMessages.push(localMessage)
 			this.chatInput = ''
@@ -816,25 +1066,36 @@ closeEditRecordPopup() {
 			this.chatMessagesSignature = ''
 			this.scrollChatToBottom()
 			try {
-				await postConversationsByIdMessagesApi({
+				const payload = {
 					id: this.activeConversationId,
 					type: 'TEXT',
 					content: text,
 					senderType,
 					clientSeq
-				})
+				}
+				if (mentionDoctorIds.length) {
+					payload.mentionDoctorIds = mentionDoctorIds
+					payload.extraJson = JSON.stringify({ mentionDoctorIds })
+				}
+				await postConversationsByIdMessagesApi(payload)
 				await this.loadChatMessages(false)
+				this.clearMentionSelection()
 				this.$emit('refresh')
+				// ✅ 发送成功关闭模板面板
+				this.showTemplatePanel = false
 			} catch (error) {
 				localMessage.sending = false
 				localMessage.failed = true
 				this.chatInput = text
 				this.handleError(error, '消息发送失败')
+				// ✅ 发送失败也关掉
+				this.showTemplatePanel = false
 			} finally {
 				this.chatSending = false
 				this.scrollChatToBottom()
 			}
 		},
+
 		canEditChatMessage(msg) {
 			if (!this.canWrite || !msg || msg.type !== 'mine' || msg.msgType !== 'text' || msg.sending || msg.failed) return false
 			if (['AI', 'SYSTEM'].indexOf(String(msg.senderType || '').toUpperCase()) > -1) return false
@@ -951,22 +1212,22 @@ closeEditRecordPopup() {
 			containers.forEach(list => {
 				if (Array.isArray(list)) list.forEach(item => rawList.push(item))
 			})
-			;[
-				{ data: context.patient, role: 'PATIENT' },
-				{ data: context.customer, role: 'PATIENT' },
-				{ data: context.cs, role: 'CS' },
-				{ data: context.customerService, role: 'CS' },
-				{ data: context.assistant, role: 'DOCTOR_ASSISTANT' },
-				{ data: context.doctorAssistant, role: 'DOCTOR_ASSISTANT' },
-				{ data: context.caregiver, role: 'CAREGIVER' },
-				{ data: context.escort, role: 'CAREGIVER' },
-				{ data: context.ai, role: 'AI' },
-				{ data: context.bot, role: 'AI' }
-			].forEach(item => {
-				if (item.data && typeof item.data === 'object') {
-					rawList.push(Object.assign({ role: item.data.role || item.role }, item.data))
-				}
-			})
+				;[
+					{ data: context.patient, role: 'PATIENT' },
+					{ data: context.customer, role: 'PATIENT' },
+					{ data: context.cs, role: 'CS' },
+					{ data: context.customerService, role: 'CS' },
+					{ data: context.assistant, role: 'DOCTOR_ASSISTANT' },
+					{ data: context.doctorAssistant, role: 'DOCTOR_ASSISTANT' },
+					{ data: context.caregiver, role: 'CAREGIVER' },
+					{ data: context.escort, role: 'CAREGIVER' },
+					{ data: context.ai, role: 'AI' },
+					{ data: context.bot, role: 'AI' }
+				].forEach(item => {
+					if (item.data && typeof item.data === 'object') {
+						rawList.push(Object.assign({ role: item.data.role || item.role }, item.data))
+					}
+				})
 			const exists = {}
 			const members = []
 			rawList.map((item, index) => this.normalizeMember(item, index)).forEach(item => {
@@ -1082,15 +1343,15 @@ closeEditRecordPopup() {
 			const text = String(rawText || '').trim()
 			const rolePatterns = [
 				{ role: 'AI', patterns: ['机器人', 'AI', '智能机器人'] },
-				{ role: 'CS', patterns: ['CS','人工客服', '客服'] },
-				{ role: 'PATIENT', patterns: ['PATIENT',  '患者'] },
-				{ role: 'DOCTOR_ASSISTANT', patterns: ['DOCTOR_ASSISTANT','医生助理', '医助'] },
-				{ role: 'CAREGIVER', patterns: ['CAREGIVER','陪诊师', '陪护'] },
-				{ role: 'DOCTOR', patterns: [ 'DOCTOR','医生'] }
+				{ role: 'CS', patterns: ['CS', '人工客服', '客服'] },
+				{ role: 'PATIENT', patterns: ['PATIENT', '患者'] },
+				{ role: 'DOCTOR_ASSISTANT', patterns: ['DOCTOR_ASSISTANT', '医生助理', '医助'] },
+				{ role: 'CAREGIVER', patterns: ['CAREGIVER', '陪诊师', '陪护'] },
+				{ role: 'DOCTOR', patterns: ['DOCTOR', '医生'] }
 			]
 			for (let index = 0; index < rolePatterns.length; index += 1) {
 				const item = rolePatterns[index]
-				
+
 				const pattern = item.patterns.find(keyword => text.indexOf(keyword) > -1)
 				if (!pattern) continue
 				const name = text
@@ -1159,6 +1420,8 @@ closeEditRecordPopup() {
 			if (wireType === 'HEALTH_CARD' || wireType === 'HEALTH' || source.msgType === 'health') msgType = 'health'
 			const messageId = source.messageId || source.id || source.message_id || ''
 			const senderId = source.senderId || source.sender_id || source.userId || source.staffId || ''
+			const mentionDoctorIds = this.extractMentionDoctorIds(source)
+			const mentionMe = this.isMentionedMe(mentionDoctorIds)
 			return {
 				id: messageId || source.clientSeq || `popup_msg_${index}`,
 				messageId,
@@ -1172,12 +1435,57 @@ closeEditRecordPopup() {
 				roleText: this.getRoleText(senderType),
 				msgType,
 				content,
+				mentionDoctorIds,
+				mentionMe,
 				time: this.formatDateTime(source.createTime || source.sendTime || source.time || source.updateTime),
 				isEdited: source.isEdited === true || Number(source.isEdited || source.edited || 0) === 1 || !!source.editedAt,
 				editedAt: source.editedAt || source.updateTime || '',
 				sending: source.sending === true,
 				failed: source.failed === true,
 				raw: source
+			}
+		},
+		// 解析消息 extraJson 中的 @ 医生库 ID 名单，兼容字符串/对象两种形态
+		extractMentionDoctorIds(source) {
+			const raw = source || {}
+			let extra = raw.extraJson
+			if (extra === undefined || extra === null || extra === '') {
+				extra = raw.extra
+			}
+			let parsed = extra
+			if (typeof extra === 'string') {
+				try {
+					parsed = JSON.parse(extra)
+				} catch (error) {
+					parsed = {}
+				}
+			}
+			if (!parsed || typeof parsed !== 'object') return []
+			const ids = parsed.mentionDoctorIds
+			if (!Array.isArray(ids)) return []
+			return ids.map(id => String(id)).filter(id => id !== '' && id !== 'undefined' && id !== 'null')
+		},
+		// 判断该消息是否 @ 了当前登录医生
+		isMentionedMe(mentionDoctorIds) {
+			const currentId = String(this.doctorDictId || '').trim()
+			if (!currentId || !Array.isArray(mentionDoctorIds) || !mentionDoctorIds.length) return false
+			return mentionDoctorIds.some(id => String(id) === currentId)
+		},
+		// 医生登录后拉取 /auth/me，取 doctorDictId 作为 @ 判定依据
+		async resolveDoctorDictId() {
+			const cached = this.currentUser && (this.currentUser.doctorDictId || this.currentUser.doctorId)
+			if (cached) {
+				this.doctorDictId = String(cached)
+			}
+			try {
+				const result = await getAuthMeApi()
+				const data = result || {}
+				const dictId = data.doctorDictId
+				if (dictId !== undefined && dictId !== null && dictId !== '') {
+					this.doctorDictId = String(dictId)
+				}
+			} catch (error) {
+				// 非医生角色或接口异常时静默降级，不影响聊天主流程
 			}
 		},
 		isMyChatMessage(source, senderType) {
@@ -1241,7 +1549,7 @@ closeEditRecordPopup() {
 		},
 		getRoleText(role) {
 			const map = {
-				AI:'机器人',
+				AI: '机器人',
 				ADMIN: '公司管理',
 				HOSPITAL_ADMIN: '医院管理',
 				CS: '客服',
@@ -1328,6 +1636,7 @@ closeEditRecordPopup() {
 	background: #f5f7fb;
 	overflow: hidden;
 }
+
 .full-chat-header {
 	flex-shrink: 0;
 	display: flex;
@@ -1335,6 +1644,7 @@ closeEditRecordPopup() {
 	padding: calc(20rpx + env(safe-area-inset-top)) 22rpx 18rpx;
 	background: #fff;
 }
+
 .full-header-back,
 .full-member-btn,
 .full-archive-btn {
@@ -1343,20 +1653,24 @@ closeEditRecordPopup() {
 	justify-content: center;
 	flex-shrink: 0;
 }
+
 .full-header-back {
 	width: 58rpx;
 	height: 58rpx;
 	margin-right: 8rpx;
 }
+
 .full-header-main {
 	flex: 1;
 	min-width: 0;
 }
+
 .full-title-row {
 	display: flex;
 	align-items: center;
 	min-width: 0;
 }
+
 .full-chat-title {
 	font-size: 30rpx;
 	font-weight: 700;
@@ -1366,6 +1680,7 @@ closeEditRecordPopup() {
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
+
 .full-group-chip {
 	margin-left: 12rpx;
 	padding: 5rpx 14rpx;
@@ -1376,14 +1691,17 @@ closeEditRecordPopup() {
 	line-height: 1;
 	flex-shrink: 0;
 }
+
 .full-group-chip.readonly {
 	background: #fff4d6;
 	color: #b86b00;
 }
+
 .full-group-chip.normal {
 	background: #e9f2ff;
 	color: #2563ff;
 }
+
 .full-chat-subtitle {
 	margin-top: 6rpx;
 	font-size: 22rpx;
@@ -1392,12 +1710,14 @@ closeEditRecordPopup() {
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
+
 .full-header-actions {
 	display: flex;
 	align-items: center;
 	flex-shrink: 0;
 	margin-left: 12rpx;
 }
+
 .full-archive-btn {
 	height: 52rpx;
 	padding: 0 16rpx;
@@ -1408,7 +1728,11 @@ closeEditRecordPopup() {
 	font-size: 22rpx;
 	box-sizing: border-box;
 }
-.full-archive-btn text { margin-left: 4rpx; }
+
+.full-archive-btn text {
+	margin-left: 4rpx;
+}
+
 .full-member-btn {
 	height: 52rpx;
 	padding: 0 16rpx;
@@ -1420,10 +1744,14 @@ closeEditRecordPopup() {
 	font-size: 22rpx;
 	box-sizing: border-box;
 }
-.full-member-btn text { margin-left: 5rpx; }
+
+.full-member-btn text {
+	margin-left: 5rpx;
+}
+
 .readonly-notice {
 	flex-shrink: 0;
-	margin:  24rpx 16rpx;
+	margin: 24rpx 16rpx;
 	padding: 14rpx 18rpx;
 	display: flex;
 	align-items: center;
@@ -1433,17 +1761,20 @@ closeEditRecordPopup() {
 	border-radius: 16rpx;
 	box-sizing: border-box;
 }
+
 .readonly-notice-left {
 	min-width: 0;
 	display: flex;
 	align-items: center;
 }
+
 .readonly-notice-text {
 	margin-left: 8rpx;
 	font-size: 21rpx;
 	line-height: 30rpx;
 	color: #a85a07;
 }
+
 .readonly-audit-text {
 	margin-left: 18rpx;
 	font-size: 22rpx;
@@ -1451,70 +1782,84 @@ closeEditRecordPopup() {
 	color: #d97706;
 	flex-shrink: 0;
 }
+
 .full-role-row {
-    flex-shrink: 0;
-    padding: 0 24rpx 18rpx;
-    display: flex;
-    align-items: center;
-    background: #fff;
-    border-bottom: 1rpx solid #edf1f7;
-    box-sizing: border-box;
-    gap: 12rpx;
-}
-.full-role-label {
-    font-size: 24rpx;
-    color: #98a2b3;
-    flex-shrink: 0;
-}
-.full-role-scroll {
-    flex: 1;
-    min-width: 0;
-}
-.full-role-list {
-    display: flex;
-    align-items: center;
-    white-space: nowrap;
-}
-.full-role-chip {
-    height: 44rpx;
-    padding: 0 14rpx;
-    margin-right: 12rpx;
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-    border-radius: 10rpx;
-    font-size: 22rpx;
-    line-height: 1;
-    box-sizing: border-box;
-}
-.full-role-chip text {
-    margin-left: 5rpx;
-    flex-shrink: 0;
-    white-space: nowrap;
-}
-.full-member-link {
-    flex-shrink: 0; 
-    font-size: 24rpx;
-    color: #3370ff;
+	flex-shrink: 0;
+	padding: 0 24rpx 18rpx;
+	display: flex;
+	align-items: center;
+	background: #fff;
+	border-bottom: 1rpx solid #edf1f7;
+	box-sizing: border-box;
+	gap: 12rpx;
 }
 
-.full-role-chip text { margin-left: 5rpx; }
+.full-role-label {
+	font-size: 24rpx;
+	color: #98a2b3;
+	flex-shrink: 0;
+}
+
+.full-role-scroll {
+	flex: 1;
+	min-width: 0;
+}
+
+.full-role-list {
+	display: flex;
+	align-items: center;
+	white-space: nowrap;
+}
+
+.full-role-chip {
+	height: 44rpx;
+	padding: 0 14rpx;
+	margin-right: 12rpx;
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	border-radius: 10rpx;
+	font-size: 22rpx;
+	line-height: 1;
+	box-sizing: border-box;
+}
+
+.full-role-chip text {
+	margin-left: 5rpx;
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+
+.full-member-link {
+	flex-shrink: 0;
+	font-size: 24rpx;
+	color: #3370ff;
+}
+
+.full-role-chip text {
+	margin-left: 5rpx;
+}
+
 .full-role-chip.service {
 	background: #dff8ec;
 	color: #059669;
 }
+
 .full-role-chip.patient {
 	background: #fff4d6;
 	color: #b45a0e;
 }
+
 .full-role-chip.assistant {
 	background: #e9f1ff;
 	color: #2563ff;
 }
+
 .full-role-chip.robot {
 	background: #f3e8ff;
 	color: #7c3aed;
 }
+
 .full-member-link {
 	margin-left: 14rpx;
 	font-size: 22rpx;
@@ -1522,12 +1867,14 @@ closeEditRecordPopup() {
 	color: #2563ff;
 	flex-shrink: 0;
 }
+
 .full-message-scroll {
 	flex: 1;
 	min-height: 0;
 	padding: 24rpx 24rpx 18rpx;
 	box-sizing: border-box;
 }
+
 .full-chat-state {
 	min-height: 420rpx;
 	display: flex;
@@ -1536,16 +1883,22 @@ closeEditRecordPopup() {
 	justify-content: center;
 	color: #96a0b5;
 }
+
 .full-state-text {
 	margin-top: 16rpx;
 	font-size: 25rpx;
 }
+
 .full-msg-row {
 	display: flex;
 	align-items: flex-start;
 	margin-bottom: 24rpx;
 }
-.full-msg-row.mine { justify-content: flex-end; }
+
+.full-msg-row.mine {
+	justify-content: flex-end;
+}
+
 .full-msg-avatar,
 .archive-hero-avatar,
 .member-list-avatar {
@@ -1556,39 +1909,53 @@ closeEditRecordPopup() {
 	overflow: hidden;
 	flex-shrink: 0;
 }
+
 .full-msg-avatar {
 	width: 70rpx;
 	height: 70rpx;
 	margin-right: 14rpx;
 	border-radius: 22rpx;
 }
+
 .full-msg-avatar.mine {
 	margin-right: 0;
 	margin-left: 14rpx;
 	background: #2f73ff;
 }
-.full-avatar-img { width: 100%; height: 100%; }
+
+.full-avatar-img {
+	width: 100%;
+	height: 100%;
+}
+
 .full-msg-content {
 	max-width: 76%;
 	min-width: 0;
 }
+
 .full-msg-row.mine .full-msg-content {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
 }
+
 .full-sender-row {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 	margin-bottom: 8rpx;
 }
-.full-sender-row.mine { justify-content: flex-end; }
+
+.full-sender-row.mine {
+	justify-content: flex-end;
+}
+
 .full-sender-name {
 	font-size: 23rpx;
 	font-weight: 600;
 	color: #344054;
 }
+
 .full-sender-role {
 	margin-left: 8rpx;
 	padding: 2rpx 10rpx;
@@ -1597,12 +1964,17 @@ closeEditRecordPopup() {
 	color: #2563ff;
 	font-size: 19rpx;
 }
+
 .full-sender-time,
 .full-mine-meta {
 	font-size: 20rpx;
 	color: #a1aabc;
 }
-.full-sender-time { margin-left: 10rpx; }
+
+.full-sender-time {
+	margin-left: 10rpx;
+}
+
 .full-bubble {
 	padding: 18rpx 20rpx;
 	border-radius: 8rpx 22rpx 22rpx 22rpx;
@@ -1614,27 +1986,35 @@ closeEditRecordPopup() {
 	word-break: break-word;
 	box-sizing: border-box;
 }
+
 .full-msg-row.mine .full-bubble {
 	border-radius: 22rpx 8rpx 22rpx 22rpx;
 	background: #2f73ff;
 	color: #fff;
 }
+
 .edited-mark {
 	margin-left: 6rpx;
 	font-size: 21rpx;
 	color: #8a94a8;
 }
-.full-msg-row.mine .edited-mark { color: rgba(255, 255, 255, 0.82); }
+
+.full-msg-row.mine .edited-mark {
+	color: rgba(255, 255, 255, 0.82);
+}
+
 .full-bubble.fail {
 	background: #fff1f0;
 	color: #cf1322;
 }
+
 .full-mine-meta {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
 	margin-top: 8rpx;
 }
+
 .edit-message-btn {
 	display: flex;
 	align-items: center;
@@ -1642,11 +2022,13 @@ closeEditRecordPopup() {
 	font-size: 21rpx;
 	color: #2563ff;
 }
-.edit-message-btn text { margin-left: 3rpx; }
+
+.edit-message-btn text {
+	margin-left: 3rpx;
+}
+
 .full-chat-footer {
 	flex-shrink: 0;
-	display: flex;
-	align-items: center;
 	position: relative;
 	z-index: 2;
 	min-height: 104rpx;
@@ -1655,12 +2037,33 @@ closeEditRecordPopup() {
 	border-top: 1rpx solid #edf1f7;
 	box-sizing: border-box;
 }
+
+.footer-inner {
+	display: flex;
+	align-items: center;
+}
+
+.chat-plus-btn {
+	/* width: 64rpx;
+	height: 64rpx; */
+	margin-right: 14rpx;
+	border: 1rpx solid #d8dee8;
+	border-radius: 50%;
+	background: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	box-sizing: border-box;
+}
+
 .full-chat-input {
 	flex: 1;
+	min-width: 0;
 	height: 72rpx;
 	line-height: 72rpx;
 	padding: 0 24rpx;
-	margin-right: 12rpx;
+	margin: 0 12rpx;
 	background: #f3f6fb;
 	border: 1rpx solid #e4e9f2;
 	border-radius: 999rpx;
@@ -1668,6 +2071,7 @@ closeEditRecordPopup() {
 	color: #263247;
 	box-sizing: border-box;
 }
+
 .send-btn {
 	width: 72rpx;
 	height: 72rpx;
@@ -1679,10 +2083,12 @@ closeEditRecordPopup() {
 	justify-content: center;
 	font-size: 32rpx;
 }
+
 .send-btn.disabled {
 	background: #b8d3ff;
 	box-shadow: none;
 }
+
 .edit-chat-popup {
 	width: 640rpx;
 	padding: 34rpx 30rpx 30rpx;
@@ -1690,30 +2096,35 @@ closeEditRecordPopup() {
 	border-radius: 24rpx;
 	box-sizing: border-box;
 }
+
 .edit-chat-title {
 	font-size: 32rpx;
 	font-weight: 700;
 	color: #172033;
 	text-align: center;
 }
+
 .edit-original-box {
 	margin-top: 28rpx;
 	padding: 20rpx;
 	background: #f5f7fb;
 	border-radius: 16rpx;
 }
+
 .edit-original-label {
 	display: block;
 	margin-bottom: 10rpx;
 	font-size: 22rpx;
 	color: #8a94a8;
 }
+
 .edit-original-text {
 	font-size: 26rpx;
 	line-height: 1.5;
 	color: #344054;
 	word-break: break-word;
 }
+
 .edit-chat-textarea {
 	width: 100%;
 	height: 180rpx;
@@ -1727,20 +2138,24 @@ closeEditRecordPopup() {
 	color: #263247;
 	box-sizing: border-box;
 }
+
 .edit-tip {
 	margin-top: 16rpx;
 	font-size: 21rpx;
 	line-height: 1.5;
 	color: #96a0b5;
 }
+
 .edit-actions {
 	display: flex;
 	margin-top: 28rpx;
 }
+
 .edit-action-btn {
 	flex: 1;
 	margin: 0 8rpx;
 }
+
 .archive-popup,
 .member-popup {
 	width: 100vw;
@@ -1750,6 +2165,7 @@ closeEditRecordPopup() {
 	background: #f5f7fb;
 	overflow: hidden;
 }
+
 .side-popup-header {
 	flex-shrink: 0;
 	display: flex;
@@ -1759,11 +2175,13 @@ closeEditRecordPopup() {
 	background: #fff;
 	border-bottom: 1rpx solid #edf1f7;
 }
+
 .side-title-wrap {
 	display: flex;
 	align-items: center;
 	min-width: 0;
 }
+
 .side-title-icon {
 	width: 56rpx;
 	height: 56rpx;
@@ -1773,12 +2191,17 @@ closeEditRecordPopup() {
 	margin-right: 14rpx;
 	border-radius: 18rpx;
 }
-.side-title-icon.blue { background: #eef4ff; }
+
+.side-title-icon.blue {
+	background: #eef4ff;
+}
+
 .side-popup-title {
 	font-size: 30rpx;
 	font-weight: 700;
 	color: #172033;
 }
+
 .side-close {
 	width: 60rpx;
 	height: 60rpx;
@@ -1787,12 +2210,14 @@ closeEditRecordPopup() {
 	justify-content: center;
 	flex-shrink: 0;
 }
+
 .side-body-scroll {
 	flex: 1;
 	min-height: 0;
 	padding: 22rpx 24rpx;
 	box-sizing: border-box;
 }
+
 .archive-hero-card,
 .archive-card,
 .member-list-card {
@@ -1801,21 +2226,25 @@ closeEditRecordPopup() {
 	box-shadow: 0 8rpx 24rpx rgba(28, 45, 85, 0.04);
 	box-sizing: border-box;
 }
+
 .archive-hero-card {
 	display: flex;
 	align-items: center;
 	padding: 28rpx;
 }
+
 .archive-hero-avatar {
 	width: 96rpx;
 	height: 96rpx;
 	margin-right: 22rpx;
 	border-radius: 28rpx;
 }
+
 .archive-hero-info {
 	flex: 1;
 	min-width: 0;
 }
+
 .archive-name-row,
 .archive-sub-row,
 .member-list-title-row {
@@ -1823,37 +2252,44 @@ closeEditRecordPopup() {
 	align-items: center;
 	flex-wrap: wrap;
 }
+
 .archive-name {
 	margin-right: 14rpx;
 	font-size: 34rpx;
 	font-weight: 700;
 	color: #182338;
 }
+
 .archive-gender-age {
 	font-size: 25rpx;
 	color: #677085;
 }
+
 .archive-sub-row {
 	margin-top: 12rpx;
 	justify-content: space-between;
 	font-size: 24rpx;
 	color: #677085;
 }
+
 .archive-card {
 	margin-top: 20rpx;
 	padding: 26rpx;
 }
+
 .archive-card-title {
 	margin-bottom: 20rpx;
 	font-size: 29rpx;
 	font-weight: 700;
 	color: #182338;
 }
+
 .archive-grid {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 18rpx 0;
 }
+
 .archive-field {
 	width: 50%;
 	display: flex;
@@ -1861,11 +2297,13 @@ closeEditRecordPopup() {
 	padding-right: 16rpx;
 	box-sizing: border-box;
 }
+
 .archive-label {
 	margin-bottom: 8rpx;
 	font-size: 22rpx;
 	color: #96a0b5;
 }
+
 .archive-value {
 	font-size: 26rpx;
 	line-height: 1.45;
@@ -1873,15 +2311,21 @@ closeEditRecordPopup() {
 	word-break: break-all;
 	margin-left: 12rpx;
 }
+
 .archive-value.strong {
 	color: #2563ff;
 	font-weight: 600;
 }
+
 .diagnosis-row {
 	padding: 18rpx 0;
 	border-top: 1rpx solid #f0f2f7;
 }
-.diagnosis-row .archive-value { margin-top: 8rpx; }
+
+.diagnosis-row .archive-value {
+	margin-top: 8rpx;
+}
+
 .archive-empty-note {
 	margin-top: 12rpx;
 	padding: 14rpx 16rpx;
@@ -1894,13 +2338,18 @@ closeEditRecordPopup() {
 	font-size: 21rpx;
 	line-height: 30rpx;
 }
-.archive-empty-note text { margin-left: 8rpx; }
+
+.archive-empty-note text {
+	margin-left: 8rpx;
+}
+
 .archive-footer {
 	flex-shrink: 0;
 	padding: 16rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
 	background: #fff;
 	border-top: 1rpx solid #edf1f7;
 }
+
 .member-desc {
 	flex-shrink: 0;
 	padding: 18rpx 24rpx 0;
@@ -1908,29 +2357,37 @@ closeEditRecordPopup() {
 	line-height: 1.5;
 	color: #96a0b5;
 }
-.member-body { padding-top: 18rpx; }
+
+.member-body {
+	padding-top: 18rpx;
+}
+
 .member-list-card {
 	display: flex;
 	align-items: center;
 	padding: 24rpx;
 	margin-bottom: 18rpx;
 }
+
 .member-list-avatar {
 	width: 82rpx;
 	height: 82rpx;
 	margin-right: 18rpx;
 	border-radius: 24rpx;
 }
+
 .member-list-info {
 	flex: 1;
 	min-width: 0;
 }
+
 .member-list-name {
 	margin-right: 10rpx;
 	font-size: 28rpx;
 	font-weight: 700;
 	color: #182338;
 }
+
 .member-list-role {
 	padding: 3rpx 12rpx;
 	border-radius: 999rpx;
@@ -1938,6 +2395,7 @@ closeEditRecordPopup() {
 	color: #2563ff;
 	font-size: 20rpx;
 }
+
 .member-list-remark {
 	display: block;
 	margin-top: 10rpx;
@@ -1948,113 +2406,389 @@ closeEditRecordPopup() {
 	text-overflow: ellipsis;
 }
 
- .edited-row {
-    display: flex;
-    align-items: center;
-    margin-top: 6rpx;
-  }
-.view-origin-btn {
-  font-size: 21rpx;
-  margin-left: 12rpx;
-  color: #2563ff;
+.edited-row {
+	display: flex;
+	align-items: center;
+	margin-top: 6rpx;
 }
+
+.view-origin-btn {
+	font-size: 21rpx;
+	margin-left: 12rpx;
+	color: #2563ff;
+}
+
 .full-msg-row.mine .view-origin-btn {
-  color: rgba(255,255,255,0.85);
+	color: rgba(255, 255, 255, 0.85);
 }
 
 .edit-record-popup {
-  width: 620rpx;
-  padding: 34rpx 30rpx 30rpx;
-  background: #fff;
-  border-radius: 24rpx;
-  box-sizing: border-box;
+	width: 620rpx;
+	padding: 34rpx 30rpx 30rpx;
+	background: #fff;
+	border-radius: 24rpx;
+	box-sizing: border-box;
 }
+
 .record-header {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-  margin-bottom: 24rpx;
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #172033;
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	margin-bottom: 24rpx;
+	font-size: 32rpx;
+	font-weight: 700;
+	color: #172033;
 }
+
 .record-item {
-  margin-bottom: 20rpx;
-  padding: 20rpx 20rpx 0 20rpx;
-  border-radius: 10rpx;
+	margin-bottom: 20rpx;
+	padding: 20rpx 20rpx 0 20rpx;
+	border-radius: 10rpx;
 }
-.origin-item{
-background-color: #f9fafb;
-} 
-.current-item{
-background-color: #f3f8fe;
+
+.origin-item {
+	background-color: #f9fafb;
+}
+
+.current-item {
+	background-color: #f3f8fe;
 
 }
+
 .record-label {
-  display: block;
-  font-size: 24rpx;
-  color: #364153;
-  margin-bottom: 8rpx;
+	display: block;
+	font-size: 24rpx;
+	color: #364153;
+	margin-bottom: 8rpx;
 }
-.record-value {
-  display: block;
-  font-size: 24rpx;
-  color: #909399;
-  margin-bottom: 8rpx;
-}
-.record-text {
-  padding: 20rpx 20rpx 20rpx 0;
 
-  font-weight: bold;
-  font-size: 26rpx;
-  line-height: 1.5;
-  word-break: break-word;
+.record-value {
+	display: block;
+	font-size: 24rpx;
+	color: #909399;
+	margin-bottom: 8rpx;
 }
-.record-text.blue{
-color: #294491;
+
+.record-text {
+	padding: 20rpx 20rpx 20rpx 0;
+
+	font-weight: bold;
+	font-size: 26rpx;
+	line-height: 1.5;
+	word-break: break-word;
 }
+
+.record-text.blue {
+	color: #294491;
+}
+
 .record-info {
-  margin-top: 10rpx;
-  padding-top: 16rpx;
-  border-top: 1rpx solid #eee;
-  font-size: 24rpx;
-  line-height: 1.6;
-  color: #444;
- 
+	margin-top: 10rpx;
+	padding-top: 16rpx;
+	border-top: 1rpx solid #eee;
+	font-size: 24rpx;
+	line-height: 1.6;
+	color: #444;
+
 }
-.record-row{
+
+.record-row {
 	display: flex;
 	justify-content: flex-start;
 	align-items: center;
 }
- .audit-status {
-    display: block;
-    margin-top: 6rpx;
-  }
-  .green {
-    color: #009b5b;
-    font-weight: 600;
-  }
-.record-actions {
-  margin-top: 28rpx;
+
+.audit-status {
+	display: block;
+	margin-top: 6rpx;
 }
-.edited-row{
+
+.green {
+	color: #009b5b;
+	font-weight: 600;
+}
+
+.record-actions {
+	margin-top: 28rpx;
+}
+
+.edited-row {
 	border-top: 1px solid #ddd;
 	padding-top: 14rpx;
-margin-top: 14rpx;
-display: flex;
-justify-content: space-between;
+	margin-top: 14rpx;
+	display: flex;
+	justify-content: space-between;
 }
+
 /* .content-row{
 	padding-bottom: 20rpx;
 } */
- .self-mask {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0,0,0,0.55);
-    z-index: 10129; /* 比弹窗zIndex小1 */
+.self-mask {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: rgba(0, 0, 0, 0.55);
+	z-index: 10129;
+	/* 比弹窗zIndex小1 */
+}
+
+/* ===== @ 提醒（医生端高亮 + 客服端选择） ===== */
+.full-msg-row.is-mention .full-bubble.mention-bubble {
+	border: 2rpx solid rgba(245, 63, 63, 0.55);
+	background: #fff3f2;
+	box-shadow: 0 8rpx 22rpx rgba(245, 63, 63, 0.12);
+}
+
+.full-mention-badge {
+	margin-left: 8rpx;
+	padding: 2rpx 12rpx;
+	border-radius: 999rpx;
+	background: #f53f3f;
+	color: #fff;
+	font-size: 19rpx;
+	line-height: 1.5;
+}
+
+.mention-tip {
+	margin-bottom: 10rpx;
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #f53f3f;
+}
+
+.mention-bar {
+	display: flex;
+	align-items: center;
+	padding: 10rpx 4rpx 0;
+}
+
+.mention-entry {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: #fff1f0;
+}
+
+.mention-entry-text {
+	margin-left: 6rpx;
+	font-size: 23rpx;
+	color: #f53f3f;
+}
+
+.mention-at-symbol {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: #f53f3f;
+	line-height: 1;
+}
+
+.mention-selected-scroll {
+	flex: 1;
+	min-width: 0;
+	margin-left: 12rpx;
+	white-space: nowrap;
+}
+
+.mention-selected-list {
+	display: inline-flex;
+	align-items: center;
+}
+
+.mention-selected-chip {
+	display: inline-flex;
+	align-items: center;
+	margin-right: 10rpx;
+	padding: 6rpx 14rpx;
+	border-radius: 999rpx;
+	background: #fff1f0;
+	font-size: 22rpx;
+	color: #f53f3f;
+}
+
+.mention-picker {
+	background: #fff;
+	border-radius: 24rpx 24rpx 0 0;
+	max-height: 70vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.mention-picker-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 28rpx 30rpx 16rpx;
+}
+
+.mention-picker-title {
+	font-size: 30rpx;
+	font-weight: 600;
+	color: #1f2937;
+}
+
+.mention-picker-body {
+	max-height: 46vh;
+	padding: 0 30rpx;
+	box-sizing: border-box;
+}
+
+.mention-picker-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 14rpx;
+	padding: 60rpx 0;
+	font-size: 25rpx;
+	color: #8a94a8;
+}
+
+.mention-doctor-card {
+	display: flex;
+	align-items: center;
+	padding: 22rpx 18rpx;
+	margin-bottom: 16rpx;
+	border-radius: 18rpx;
+	background: #f7f9fc;
+	border: 2rpx solid transparent;
+}
+
+.mention-doctor-card.selected {
+	background: #fff1f0;
+	border-color: rgba(245, 63, 63, 0.45);
+}
+
+.mention-doctor-avatar {
+	width: 72rpx;
+	height: 72rpx;
+	border-radius: 50%;
+	background: #eef4ff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.mention-doctor-info {
+	flex: 1;
+	min-width: 0;
+	margin-left: 18rpx;
+	display: flex;
+	flex-direction: column;
+}
+
+.mention-doctor-name {
+	font-size: 27rpx;
+	font-weight: 600;
+	color: #1f2937;
+}
+
+.mention-doctor-dept {
+	margin-top: 4rpx;
+	font-size: 22rpx;
+	color: #8a94a8;
+}
+
+.mention-picker-footer {
+	display: flex;
+	gap: 20rpx;
+	padding: 20rpx 30rpx 36rpx;
+}
+
+.mention-picker-btn {
+	flex: 1;
+}
+
+.template-panel {
+	margin: 16rpx;
+	background-color: #edf9f0;
+	border-radius: 12rpx;
+	overflow: auto;
+	position: absolute;
+	right: 0;
+	bottom: 104rpx;
+	left: 0;
+	border: 2rpx solid #b8f0d2;
+}
+
+.panel-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 20rpx 24rpx;
+}
+
+.title {
+	font-size: 26rpx;
+	font-weight: 500;
+	color: #222;
+}
+
+.header-right {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.save-btn {
+	font-size: 20rpx;
+	/* padding: 8rpx 16rpx; */
+	background: #36b37e;
+	color: #fff;
+	/* border-radius: 8rpx; */
+	margin: 0;
+}
+
+.close-icon {
+	font-size: 36rpx;
+	color: #666;
+	line-height: 1;
+}
+
+.template-scroll {
+	height: 320rpx;
+	box-sizing: border-box;
+	padding: 0 24rpx 20rpx;
+}
+
+.template-item {
+	padding: 16rpx 0;
+	font-size: 24rpx;
+	color: #333;
+	/* border-bottom: 1rpx solid #dcefe2; */
+	background: #fff;
+	border-radius: 20rpx;
+	margin-bottom: 20rpx;
+	padding: 10rpx 20rpx
+}
+
+.template-item:last-child {
+	margin-bottom: 0;
+
+}
+
+.chat-template-btn {
+	height: 68rpx;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 20rpx;
+	background-color: #edfcf4;
+	border: 2rpx solid #b8f0d2;
+	border-radius: 20rpx;
+}
+
+.book-icon {
+	width: 30rpx;
+	height: 30rpx;
+}
+
+.chat-template-btn .btn-text {
+	margin-left: 8rpx;
+	color: #229c62;
+	font-size: 26rpx;
 }
 </style>

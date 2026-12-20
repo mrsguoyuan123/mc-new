@@ -1,6 +1,6 @@
 <template>
 	<view class="rehab-page">
-		<view class="debug-tool" :class="{ collapsed: toolbarCollapsed }">
+		<!-- <view class="debug-tool" :class="{ collapsed: toolbarCollapsed }">
 			<view class="tool-head" @click="toggleToolbar">
 				<view class="tool-title">
 					<view class="tool-shield"><u-icon name="checkmark-circle" color="#ffffff" size="13"></u-icon></view>
@@ -18,7 +18,7 @@
 						{{ item.name }}</view>
 				</view>
 			</scroll-view>
-		</view>
+		</view> -->
 
 
 
@@ -99,7 +99,7 @@
 				</template>
 			</view>
 
-			<view v-if="hasPlan" class="card media-card">
+			<view v-if="hasPlan" id="mediaCard" class="card media-card">
 				<view class="card-head">
 					<text class="card-title">动作说明</text>
 					<view class="small-tabs">
@@ -117,19 +117,27 @@
 				<view v-else-if="mediaTab === 'video'" class="video-wrap video-empty">
 					<u-icon name="photo" color="#b8c2d5" size="34"></u-icon><text>暂无动作视频</text>
 				</view>
-				<view v-else class="diagram-panel">
-					<view v-for="(step, index) in uiDiagramSteps" :key="index" class="diagram-step">
-						<view class="diagram-no">{{ index + 1 }}</view>
-						<view class="diagram-content">
-							<text class="diagram-title">{{ stepTitle(step) }}</text>
-							<text class="diagram-desc">{{ stepDesc(step) }}</text>
-						</view>
-					</view>
+				<view v-else-if="guideImages.length" class="diagram-panel">
+					<swiper class="diagram-swiper" :current="guideIndex" circular
+						@change="onGuideSwiperChange" indicator-dots indicator-color="rgba(22,119,255,0.25)"
+						indicator-active-color="#1677ff">
+						<swiper-item v-for="(img, index) in guideImages" :key="index">
+							<view class="diagram-slide">
+								<image class="diagram-image" :src="resolveMediaUrl(img)" mode="aspectFit"
+									@click="previewGuideImage(index)"></image>
+								<view class="diagram-badge">{{ index + 1 }} / {{ guideImages.length }}</view>
+							</view>
+						</swiper-item>
+					</swiper>
+				</view>
+				<view v-else class="diagram-panel diagram-empty">
+					<u-icon name="photo" color="#b8c2d5" size="34"></u-icon>
+					<text>暂无动作图解</text>
 				</view>
 				<view class="media-name-row">
 					<text class="media-name">{{ currentAction ? currentAction.name : '暂无动作' }}</text>
 					<view class="link-text" @click="playVideo">
-						<text>查看完整动作</text><u-icon name="arrow-right" color="#1677ff" size="13"></u-icon>
+						<!-- <text>查看完整动作</text><u-icon name="arrow-right" color="#1677ff" size="13"></u-icon> -->
 					</view>
 				</view>
 				<text class="media-desc">{{ currentAction ? currentAction.description : '等待健康管理团队配置训练动作。' }}</text>
@@ -234,7 +242,7 @@
 							<u-icon name="error-circle-fill" color="#d77b00" size="18"></u-icon>
 							<text>建议暂停训练，并联系健康管理团队确认</text>
 						</view>
-						<text class="warning-desc">触发指标：{{ abnormalReasons }}。评估结果不显示医学诊断结论，由医护团队跟进。</text>
+						<text class="warning-desc">触发指标：{{ painTriggerText }}。评估结果不显示医学诊断结论，由医护团队跟进。</text>
 						<view class="orange-btn" @click="contactTeam">
 							<u-icon name="phone" color="#ffffff" size="16"></u-icon><text>联系健康管理团队</text>
 						</view>
@@ -275,7 +283,9 @@
 							<text class="form-label">{{ question.title }}</text>
 							<text v-if="question.required" class="required">必填</text>
 						</view>
-						<block v-if="question.type === 'slider'">
+
+						<!-- 数值滑块 -->
+						<block v-if="question.type === 'NUMERIC'">
 							<view class="scale-row">
 								<text>{{ question.minLabel }}</text>
 								<text class="score-bubble">{{ form[question.id] }} 分</text>
@@ -285,17 +295,50 @@
 								:max="question.max" :step="question.step" activeColor="#1677ff"
 								backgroundColor="#d9deea" block-size="24" @changing="onSliderChanging($event, question)"
 								@change="onSliderChange($event, question)" />
-							<view class="threshold-row"><text>异常预警阈值：≥ {{ question.abnormalThreshold }} 分</text></view>
+							<view class="threshold-row">
+								<text>异常预警阈值：≥ {{ question.abnormalThreshold }} 分</text>
+							</view>
 						</block>
-						<block v-else-if="question.type === 'radio'">
+
+						<!-- 单选 -->
+						<block v-else-if="question.type === 'SINGLE'">
 							<view class="option-row">
 								<view v-for="option in question.options" :key="option.value" class="option-btn"
 									:class="{ active: form[question.id] === option.value }"
 									@click="chooseOption(question, option)">
-									{{ option.label }}</view>
+									{{ option.label }}
+								</view>
+							</view>
+						</block>
+
+						<!-- 多选（修复：form 是数组） -->
+						<block v-else-if="question.type === 'MULTIPLE'">
+							<view class="option-row">
+								<view v-for="option in question.options" :key="option.value" class="option-btn"
+									:class="{ active: (form[question.id] || []).includes(option.value) }"
+									@click="toggleMultiOption(question, option)">
+									{{ option.label }}
+								</view>
+							</view>
+						</block>
+
+						<!-- 文本输入 -->
+						<block v-else-if="question.type === 'TEXT'">
+							<textarea class="text-input" v-model="form[question.id]" placeholder="请输入"
+								auto-height></textarea>
+						</block>
+
+						<!-- 是否 -->
+						<block v-else-if="question.type === 'YESNO'">
+							<view class="option-row">
+								<view class="option-btn" :class="{ active: form[question.id] === true }"
+									@click="chooseYesNo(question, true)">是</view>
+								<view class="option-btn" :class="{ active: form[question.id] === false }"
+									@click="chooseYesNo(question, false)">否</view>
 							</view>
 						</block>
 					</view>
+
 					<view class="textarea-block">
 						<text class="textarea-label">还有什么想告诉健康管理团队？（选填）</text>
 						<textarea v-model="form.note" class="note-input" maxlength="200"
@@ -307,7 +350,7 @@
 							<u-icon name="error-circle-fill" color="#d77b00" size="18"></u-icon>
 							<text>建议暂停训练，并联系健康管理团队确认</text>
 						</view>
-						<text class="warning-desc">触发指标：{{ abnormalReasons }}。评估结果不显示医学诊断结论，由医护团队跟进。</text>
+						<text class="warning-desc">触发指标：{{ painTriggerText }}。评估结果不显示医学诊断结论，由医护团队跟进。</text>
 						<view class="orange-btn" @click="contactTeam">
 							<u-icon name="phone" color="#ffffff" size="16"></u-icon><text>联系健康管理团队</text>
 						</view>
@@ -405,19 +448,57 @@ import {
  * 创建训练评估表单默认值
  * @returns {Object} 评估表单对象
  */
-function createForm(config) {
-	const form = { note: '' }
-		; (config || []).forEach(function (question) {
-			if (!question || !question.id) return
-			if (question.type === 'slider') {
-				form[question.id] = 0
-			} else if (question.type === 'radio') {
-				const options = Array.isArray(question.options) ? question.options : []
-				form[question.id] = options.length ? options[0].value : ''
-			}
-		})
-	return form
+function normalizeEvalType(type) {
+	var raw = type ? String(type).toLowerCase() : ''
+	if (raw === 'slider' || raw === 'number' || raw === 'numeric') return 'NUMERIC'
+	if (raw === 'radio' || raw === 'single') return 'SINGLE'
+	if (raw === 'checkbox' || raw === 'multiple') return 'MULTIPLE'
+	if (raw === 'textarea' || raw === 'text') return 'TEXT'
+	if (raw === 'boolean' || raw === 'yesno') return 'YESNO'
+	return 'TEXT'
 }
+
+function normalizeEvalField(field) {
+	field = field || {}
+	var normalized = {}
+	Object.keys(field).forEach(function (key) { normalized[key] = field[key] })
+	normalized.type = normalizeEvalType(field.type)
+	normalized.options = Array.isArray(field.options) ? field.options : []
+	normalized.required = field.required === true
+	return normalized
+}
+
+function normalizeEvalConfig(config) {
+	var list = Array.isArray(config) ? config : []
+	return list.filter(function (field) { return field && field.id }).map(normalizeEvalField)
+}
+
+function createForm(config) {
+  const form = { note: '' }
+  ; (config || []).forEach(function (question) {
+    if (!question || !question.id) return
+    const type = question.type
+    if (type === 'NUMERIC') {
+      // 数值滑块，默认取 min
+      form[question.id] = question.min ?? 0
+    } else if (type === 'SINGLE') {
+      // 单选，可选默认第一个，也可以改成 null
+      const options = Array.isArray(question.options) ? question.options : []
+      form[question.id] = options.length ? options[0].value : null
+    } else if (type === 'MULTIPLE') {
+      // 多选初始空数组
+      form[question.id] = []
+    } else if (type === 'TEXT') {
+      // 文本初始空串
+      form[question.id] = ''
+    } else if (type === 'YESNO') {
+      // 是否，默认 null（不选中）
+      form[question.id] = null
+    }
+  })
+  return form
+}
+
 
 /**
  * 空周统计结构
@@ -472,6 +553,49 @@ function normalizeEvaluationResult(result) {
 	}
 }
 
+function normalizeVideoUrl(item) {
+	item = item || {}
+	var direct = item.videoUrl ? String(item.videoUrl).trim() : ''
+	if (direct) return direct
+	var mediaType = item.mediaType ? String(item.mediaType).toUpperCase() : ''
+	var mediaUrl = item.mediaUrl ? String(item.mediaUrl).trim() : ''
+	if (mediaType === 'VIDEO' && mediaUrl) return mediaUrl
+	return null
+}
+
+function normalizeGuideImages(item) {
+	item = item || {}
+	var result = []
+	var mediaType = item.mediaType ? String(item.mediaType).toUpperCase() : ''
+	var mediaUrl = item.mediaUrl ? String(item.mediaUrl).trim() : ''
+	// 后端动作库：mediaType=IMAGE 时 mediaUrl 即动作图解
+	if ((!mediaType || mediaType === 'IMAGE') && mediaUrl) {
+		result.push(mediaUrl)
+	}
+	var source = []
+	if (Array.isArray(item.guideImages)) {
+		source = item.guideImages
+	} else if (Array.isArray(item.images)) {
+		source = item.images
+	} else if (Array.isArray(item.steps)) {
+		source = item.steps
+	}
+	source.forEach(function (entry) {
+		if (entry === null || entry === undefined) return
+		if (typeof entry === 'string') {
+			var text = entry.trim()
+			if (text && result.indexOf(text) === -1) result.push(text)
+			return
+		}
+		if (typeof entry === 'object') {
+			var ref = entry.imageUrl || entry.url || entry.img || entry.image || entry.fileUrl || entry.src || ''
+			ref = ref ? String(ref).trim() : ''
+			if (ref && result.indexOf(ref) === -1) result.push(ref)
+		}
+	})
+	return result
+}
+
 function normalizeExerciseItem(item) {
 	item = item || {}
 	return {
@@ -491,8 +615,8 @@ function normalizeExerciseItem(item) {
 		status: ['PENDING', 'NEED_EVAL', 'COMPLETED', 'PAUSED'].indexOf(item.status) !== -1 ? item.status : 'PENDING',
 		completedAt: item.completedAt || null,
 		description: item.description || '',
-		videoUrl: item.videoUrl || null,
-		steps: Array.isArray(item.steps) ? item.steps : [],
+		videoUrl: normalizeVideoUrl(item),
+		guideImages: normalizeGuideImages(item),
 		evaluation: item.evaluation ? normalizeEvaluationResult(item.evaluation) : createEmptyEvaluation()
 	}
 }
@@ -550,6 +674,7 @@ export default {
 			timer: null,
 			actionLoading: false,
 			mediaTab: 'video',
+			guideIndex: 0,
 			assessmentExpanded: true,
 			warningVisible: false,
 			activeTab: 'health',
@@ -586,20 +711,10 @@ export default {
 			if (name.indexOf('步') !== -1) return 'cover-walk'
 			return 'cover-rehab'
 		},
-		uiDiagramSteps: function () {
-			if (this.currentAction && this.currentAction.steps && this.currentAction.steps.length) {
-				return this.currentAction.steps
-			}
-			return [{
-				title: '准备姿势',
-				desc: '坐稳或站稳，双肩放松，保持自然呼吸，确认周围环境安全。'
-			}, {
-				title: '按剂量完成',
-				desc: this.currentAction ? this.currentAction.dosage : '跟随组数与次数节奏训练。'
-			}, {
-				title: '结束观察',
-				desc: '训练后静息片刻，记录疼痛、肿胀、疲劳及其他不适情况。'
-			}]
+		guideImages: function () {
+			return this.currentAction && Array.isArray(this.currentAction.guideImages)
+				? this.currentAction.guideImages
+				: []
 		},
 		showGroupButtonText: function () {
 			if (!this.currentAction) return '完成这一组'
@@ -674,13 +789,15 @@ export default {
 		 * @returns {Boolean}
 		 */
 		canOperate: function () {
-			return !!this.currentAction &&
-				(this.currentAction.status === 'PENDING' || this.currentAction.status === 'PAUSED')
+			if (!this.currentAction) return false
+			var status = this.getItemDisplayStatus(this.currentAction)
+			return status === 'PENDING' || status === 'PAUSED'
 		},
 
 		canControlAction: function () {
 			if (!this.currentAction) return false
-			return this.currentAction.status === 'PENDING' || this.currentAction.status === 'PAUSED'
+			var status = this.getItemDisplayStatus(this.currentAction)
+			return status === 'PENDING' || status === 'PAUSED'
 		},
 		/**
 		 * 是否展示下一组按钮
@@ -763,6 +880,24 @@ export default {
 			return reasons.length ? reasons.join('、') : '暂无异常指标'
 		},
 		/**
+		 * 暂停/异常提示的触发指标文案（疼痛滑块优先展示当前分值与阈值）
+		 * @returns {String}
+		 */
+		painTriggerText: function () {
+			var fallback = this.abnormalReasons
+			var pain = null
+			; (this.evalConfig || []).forEach(function (question) {
+				if (!question || question.type !== 'NUMERIC' || question.abnormalThreshold === undefined || question.abnormalThreshold === null) return
+				var value = Number(this.form[question.id])
+				var threshold = Number(question.abnormalThreshold)
+				if (!isNaN(value) && !isNaN(threshold) && value >= threshold) {
+					pain = { value: value, threshold: threshold }
+				}
+			}, this)
+			if (pain) return '现在的疼痛程度达到' + pain.value + '分（阈值≥' + pain.threshold + '）'
+			return fallback
+		},
+		/**
 		 * 完成标题
 		 * @returns {String}
 		 */
@@ -795,11 +930,42 @@ export default {
 		this.loadEvalConfig()
 	},
 	methods: {
-		stepTitle: function (step) {
-			return (step && (step.title || step.name)) || ''
+		normalizeGuideImageList: function (value) {
+			if (!value) return []
+			var list = Array.isArray(value) ? value : [value]
+			var result = []
+			list.forEach(function (entry) {
+				if (entry === null || entry === undefined) return
+				if (typeof entry === 'string') {
+					var trimmed = entry.trim()
+					if (trimmed) result.push(trimmed)
+					return
+				}
+				if (typeof entry === 'object') {
+					var ref = entry.imageUrl || entry.url || entry.img || entry.image || entry.fileUrl || entry.src || ''
+					if (ref) result.push(String(ref).trim())
+				}
+			})
+			return result
 		},
-		stepDesc: function (step) {
-			return (step && (step.desc || step.description)) || ''
+		resolveMediaUrl: function (url) {
+			if (!url) return ''
+			var value = String(url).trim()
+			if (!value) return ''
+			if (/^(https?:|wxfile:|blob:|data:|file:|cloud:|static\/|@\/|\/static\/|\.\/)/i.test(value)) return value
+			if (/^[a-zA-Z]:[\\/]/.test(value)) return value
+			return 'http://followup.ijunyuan.cn/api/v1/files/' + value.replace(/^\/+/, '')
+		},
+		onGuideSwiperChange: function (event) {
+			this.guideIndex = event.detail.current
+		},
+		previewGuideImage: function (index) {
+			var urls = this.guideImages.map(this.resolveMediaUrl).filter(Boolean)
+			if (!urls.length) return
+			uni.previewImage({
+				current: urls[index] || urls[0],
+				urls: urls
+			})
 		},
 		tomyGroup() {
 			const that = this
@@ -1018,7 +1184,8 @@ export default {
 						this.mode = item.mode
 						this.currentGroup = item.status === 'COMPLETED' ? item.targetSets :
 							Math.max(1, Math.min(item.completedSets + 1, item.targetSets || 1))
-						this.remainingSeconds = item.mode === 'TIMER' && item.status === 'PENDING' ?
+						this.remainingSeconds = item.mode === 'TIMER' &&
+							(item.status === 'PENDING' || this.getItemDisplayStatus(item) === 'PAUSED') ?
 							(item.targetDurationSec || 0) : 0
 					}
 					return item
@@ -1050,7 +1217,7 @@ export default {
 			try {
 				uni.showLoading({ title: '加载评估表单...', mask: true })
 				const config = await getMeExerciseEvalConfigApi()
-				const list = Array.isArray(config) ? config : []
+				const list = normalizeEvalConfig(config)
 				this.evalConfig = list
 				this.form = createForm(list)
 			} catch (err) {
@@ -1155,6 +1322,7 @@ export default {
 			this.form = createForm(this.evalConfig)
 			this.warningVisible = false
 			this.assessmentExpanded = displayStatus === 'NEED_EVAL' || displayStatus === 'PAUSED'
+			this.guideIndex = 0
 		},
 		/**
 		 * 查找第一个匹配状态的动作
@@ -1213,6 +1381,7 @@ export default {
 				this.countPaused = false
 			}
 			this.showToast('训练已开始，请按动作说明平缓完成。', 'info')
+			this.scrollToElement('#mediaCard', 300)
 		},
 		/**
 		 * 切换训练模式 TIMER / REPS
@@ -1270,6 +1439,9 @@ export default {
 					this.pauseTimer()
 					this.showToast('训练计时已暂停。', 'info')
 				} else {
+					if (this.remainingSeconds <= 0 && this.currentAction) {
+						this.remainingSeconds = this.currentAction.targetDurationSec || 0
+					}
 					this.startTimer()
 					this.showToast('训练计时继续。', 'info')
 				}
@@ -1350,12 +1522,7 @@ export default {
 			this.mode = item.mode
 			this.assessmentExpanded = true
 			this.showToast('本项运动已完成训练，请填写训练后评估。', 'info')
-			this.$nextTick(function () {
-				uni.pageScrollTo({
-					selector: '#assessmentCard',
-					duration: 260
-				})
-			})
+			this.scrollToAssessment(260)
 		},
 		/**
 		 * 直接完成当前动作
@@ -1420,7 +1587,7 @@ export default {
 				this.actionLoading = false
 			}
 			this.prefillFirstAbnormal()
-			this.warningVisible = true
+			//this.warningVisible = true
 			this.assessmentExpanded = true
 			this.showToast('已记录身体不适，训练已暂停。', 'warning')
 		},
@@ -1429,12 +1596,34 @@ export default {
 		 */
 		openEvaluation: function () {
 			this.assessmentExpanded = true
-			setTimeout(function () {
-				uni.pageScrollTo({
-					selector: '#assessmentCard',
-					duration: 300
-				})
-			}, 80)
+			this.scrollToAssessment(300)
+		},
+		/**
+		 * 滚动到指定卡片（按节点真实文档位置定位）
+		 * @param {String} selector 节点选择器
+		 * @param {Number} duration 滚动时长(ms)
+		 */
+		scrollToElement: function (selector, duration) {
+			this.$nextTick(function () {
+				setTimeout(function () {
+					var query = uni.createSelectorQuery()
+					query.select(selector).boundingClientRect()
+					query.selectViewport().scrollOffset()
+					query.exec(function (res) {
+						var rect = res && res[0]
+						var viewport = res && res[1]
+						if (!rect) return
+						var currentTop = viewport && viewport.scrollTop ? viewport.scrollTop : 0
+						uni.pageScrollTo({
+							scrollTop: Math.max(0, currentTop + rect.top),
+							duration: duration || 300
+						})
+					})
+				}, 60)
+			})
+		},
+		scrollToAssessment: function (duration) {
+			this.scrollToElement('#assessmentCard', duration)
 		},
 		/**
 		 * 疼痛滑块input事件
@@ -1457,6 +1646,30 @@ export default {
 				this.assessmentExpanded = true
 			}
 		},
+		// 多选切换
+toggleMultiOption: function (question, option) {
+  const arr = this.form[question.id] || []
+  const idx = arr.indexOf(option.value)
+  if (idx > -1) {
+    arr.splice(idx, 1)
+  } else {
+    arr.push(option.value)
+  }
+  // 统一用 $set 触发响应式
+  this.$set(this.form, question.id, arr)
+  this.syncWarningVisible()
+  if (this.hasAbnormal) {
+    this.assessmentExpanded = true
+  }
+},
+chooseYesNo: function (question, val) {
+  this.$set(this.form, question.id, val)
+  console.log('yesno ->', question.id, val, this.form[question.id])
+  this.syncWarningVisible()
+  if (this.hasAbnormal) {
+    this.assessmentExpanded = true
+  }
+},
 		/**
 		 * 校验评估表单
 		 * @returns {Boolean}
@@ -1465,11 +1678,11 @@ export default {
 			var reasons = []
 				; (this.evalConfig || []).forEach(function (question) {
 					if (!question || !question.id) return
-					if (question.type === 'slider') {
+					if (question.type === 'NUMERIC') {
 						if (question.abnormalThreshold !== undefined && Number(this.form[question.id]) >= Number(question.abnormalThreshold)) {
 							reasons.push(question.title)
 						}
-					} else if (question.type === 'radio') {
+					} else if (question.type === 'SINGLE') {
 						var selected = this.form[question.id]
 							; (question.options || []).forEach(function (option) {
 								if (option.triggerAbnormal === true && option.value === selected) reasons.push(question.title)
@@ -1480,14 +1693,17 @@ export default {
 		},
 		prefillFirstAbnormal: function () {
 			var hit = (this.evalConfig || []).find(function (question) {
-				return question.type === 'radio' && Array.isArray(question.options) && question.options.some(function (o) { return o.triggerAbnormal === true })
+				return question.type === 'SINGLE' && Array.isArray(question.options) && question.options.some(function (o) { return o.triggerAbnormal === true })
 			})
 			if (!hit) return
 			var target = hit.options.find(function (o) { return o.triggerAbnormal === true })
 			if (target) this.$set(this.form, hit.id, target.value)
 		},
 		syncWarningVisible: function () {
-			if (this.currentFormAbnormal().length) this.warningVisible = true
+			if (this.currentFormAbnormal().length) {
+			//this.warningVisible = true
+
+			}
 		},
 		validateForm: function () {
 			for (var i = 0; i < this.evalConfig.length; i += 1) {
@@ -1495,6 +1711,10 @@ export default {
 				if (!question.required) continue
 				var value = this.form[question.id]
 				if (value === '' || value === null || value === undefined) {
+					this.showToast('请填写：' + question.title, 'warning')
+					return false
+				}
+				if (Array.isArray(value) && value.length === 0) {
 					this.showToast('请填写：' + question.title, 'warning')
 					return false
 				}
@@ -1544,7 +1764,7 @@ export default {
 				this.pauseTimer()
 				if (abnormal) {
 					this.remainingSeconds = 0
-					this.warningVisible = true
+					//this.warningVisible = true
 					this.assessmentExpanded = true
 					this.showToast('评估存在异常指标，建议暂停训练并联系医护。', 'warning')
 					return
@@ -1574,18 +1794,25 @@ export default {
 			}
 		},
 		buildEvaluationPayload: function () {
+			var form = this.form
 			var answers = {}
-				; (this.evalConfig || []).forEach(function (question) {
-					if (!question || !question.id) return
-					if (question.type === 'slider') {
-						answers[question.id] = Number(this.form[question.id])
-					} else {
-						answers[question.id] = this.form[question.id]
-					}
-				}, this)
+			; (this.evalConfig || []).forEach(function (question) {
+				if (!question || !question.id) return
+				var value = form[question.id]
+				if (question.type === 'NUMERIC') {
+					answers[question.id] = (value === '' || value === null || value === undefined) ? null : Number(value)
+					} else if (question.type === 'MULTIPLE') {
+					answers[question.id] = Array.isArray(value) ? value.slice() : []
+					} else if (question.type === 'YESNO') {
+					if (value === true || value === false) answers[question.id] = value
+				} else {
+					if (value !== '' && value !== null && value !== undefined) answers[question.id] = value
+				}
+			})
+			var notes = form.note ? String(form.note).trim() : ''
 			return {
 				answers: answers,
-				notes: this.form.note
+				notes: notes
 			}
 		},
 		refreshWeeklyStatsLocally: function () {
@@ -1873,7 +2100,7 @@ export default {
 				this.selectAction(pausedItem)
 				this.form = createForm(this.evalConfig)
 				this.prefillFirstAbnormal()
-				this.warningVisible = true
+				//this.warningVisible = true
 				this.assessmentExpanded = true
 				this.showToast('评估异常，训练已暂停，请联系健康管理团队。', 'warning')
 			}
@@ -2635,47 +2862,53 @@ web-view {
 .diagram-panel {
 	border-radius: 18rpx;
 	background: #f6f9ff;
-	padding: 10rpx 18rpx;
+	overflow: hidden;
 }
 
-.diagram-step {
-	display: flex;
-	align-items: flex-start;
-	padding: 18rpx 0;
-	border-bottom: 1rpx solid #e8eef8;
+.diagram-swiper {
+	width: 100%;
+	height: 360rpx;
 }
 
-.diagram-step:last-child {
-	border-bottom: none;
+.diagram-slide {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	padding: 12rpx;
+	box-sizing: border-box;
 }
 
-.diagram-no {
-	width: 42rpx;
-	height: 42rpx;
-	margin-right: 14rpx;
-	border-radius: 50%;
-	background: #1677ff;
+.diagram-image {
+	width: 100%;
+	height: 100%;
+	border-radius: 14rpx;
+	background: #eef3fc;
+}
+
+.diagram-badge {
+	position: absolute;
+	right: 24rpx;
+	bottom: 24rpx;
+	padding: 4rpx 16rpx;
+	border-radius: 999rpx;
+	background: rgba(0, 0, 0, 0.45);
 	color: #ffffff;
 	font-size: 20rpx;
-	font-weight: 800;
+	line-height: 1.6;
+}
+
+.diagram-empty {
+	height: 320rpx;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
 	justify-content: center;
+	color: #a8b2c3;
+	font-size: 22rpx;
 }
 
-.diagram-title {
-	display: block;
-	color: #202b3f;
-	font-size: 23rpx;
-	font-weight: 800;
-}
-
-.diagram-desc {
-	display: block;
-	margin-top: 6rpx;
-	color: #7e8a9e;
-	font-size: 20rpx;
-	line-height: 1.5;
+.diagram-empty text {
+	margin-top: 14rpx;
 }
 
 .media-name-row {
@@ -3589,5 +3822,8 @@ web-view {
 
 .group-dot.active {
 	background-color: #b4d4ff;
+}
+.form-title{
+	margin-bottom: 20rpx;
 }
 </style>

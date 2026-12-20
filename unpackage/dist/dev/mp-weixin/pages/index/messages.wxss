@@ -1,0 +1,100 @@
+
+.msg-desc {
+	flex: 1;
+	min-width: 0;
+	font-size: 24rpx;
+	color: #909399;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.msg-item {
+	background: #ffffff;
+	border-radius: 24rpx;
+	padding: 32rpx;
+	margin-bottom: 24rpx;
+	display: flex;
+	align-items: center;
+}
+.msg-icon-wrap {
+	width: 96rpx;
+	height: 96rpx;
+	border-radius: 20rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	position: relative;
+	flex-shrink: 0;
+}
+.msg-icon {
+	font-size: 44rpx;
+}
+.online-dot {
+	width: 20rpx;
+	height: 20rpx;
+	background: #28c76f;
+	border: 4rpx solid #fff;
+	border-radius: 50%;
+	position: absolute;
+	right: -4rpx;
+	bottom: -4rpx;
+}
+.msg-content {
+	flex: 1;
+	min-width: 0;
+}
+.msg-title-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 12rpx;
+}
+.msg-title {
+	font-size: 26rpx;
+	font-weight: bold;
+	color: #111;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.msg-time {
+	font-size: 26rpx;
+	color: #999;
+}
+.msg-desc-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	min-width: 0;
+}
+.msg-desc {
+	font-size: 28rpx;
+	color: #666;
+}
+
+
+
+/* 红色角标 数字1 */
+.red-badge {
+	min-width: 40rpx;
+	height: 40rpx;
+	padding: 0 10rpx;
+	background: #f53f3f;
+	border-radius: 50rpx;
+	color: #fff;
+	font-size: 22rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+
+
+/* 最右侧箭头 */
+.icon-arrow {
+	font-size: 30rpx;
+	color: #cccccc;
+	flex-shrink: 0;
+	margin-left: 20rpx;
+}
+

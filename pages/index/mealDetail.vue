@@ -84,7 +84,7 @@
 				</view>
 				<view class="radius-1 bg-white margin-top-1 padding-1 border-blue bg-linear-blue">
 					<view class="u-flex space-start">
-						<u-icon name="checkmark-circle" color="#155DFC" :bold="true" size="20rpx"></u-icon>
+						<u-icon name="checkmark-circle" color="#155DFC" :bold="true" size="25rpx"></u-icon>
 						<text class=" font-bold font-s margin-left-5">
 							本周饮食汇总
 						</text>
@@ -92,9 +92,9 @@
 					<view class="  font-s margin-top-10">
 						{{ hasResult ? `维生素评级：${analysis.vitamin}` : '上传照片生成本周饮食建议' }}
 					</view>
-					<view class="font-blue font-s margin-top-10 font-bold">
+					<!-- <view class="font-blue font-s margin-top-10 font-bold">
 						查看详细报告 →
-					</view>
+					</view> -->
 				</view>
 
 			</view>

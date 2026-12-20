@@ -4,8 +4,13 @@
 			<!-- 顶部渐变区域 -->
 			<view class="top-wrap">
 				<view class="user-info">
-					<view class="avatar" v-if="caregiverInfo && caregiverInfo.avatar == null"
-						:class="caregiverInfo.gender === '女' ? 'avatar-female' : 'avatar-male'"></view>
+					<!-- <view class="avatar" v-if="caregiverInfo && caregiverInfo.avatar == null"
+						:class="caregiverInfo.gender === '女' ? 'avatar-female' : 'avatar-male'"></view> -->
+					<view class="avatar-wrap" v-if="caregiverInfo && !caregiverInfo.avatar">
+						<image class="avatar-img"
+							:src="caregiverInfo.gender === '女' ? '/static/img/femaleAvatar.png' : '/static/img/maleAvatar.png'"
+							mode="aspectFill" @error="onAvatarError" />
+					</view>
 
 					<view v-else class="avatar-wrap">
 						<image class="avatar-img" :src="caregiverInfo.avatar" mode="aspectFill"></image>
@@ -46,14 +51,13 @@
 			</view>
 
 			<!-- 功能菜单卡片 -->
-			<view class="menu-card">
+			<!-- <view class="menu-card">
 				<view class="menu-item" v-for="(item, key) in routeList" @click="routeTo(item.routeTo)">
 					<u-icon :name="item.icon" color="#231f32" size="40rpx"></u-icon>
 					<text class="menu-label">{{ item.name }}</text>
 					<u-icon class="arrow" name="arrow-right" color="#ddd" size="22rpx"></u-icon>
 				</view>
-
-			</view>
+			</view> -->
 			<!-- 退出登录按钮 -->
 			<view class="logout-btn" @click="logOut()">退出登录 </view>
 		</view>
@@ -119,6 +123,9 @@ export default {
 		this.loadData()
 	},
 	methods: {
+		onAvatarError(e) {
+  console.log('默认头像加载失败', e)
+},
 		maskPhone(phone) {
 			if (!phone || phone.length !== 11) return phone
 			return phone.slice(0, 3) + '****' + phone.slice(7)
@@ -232,13 +239,13 @@ export default {
 	top: -60rpx;
 }
 
-.avatar-male {
+/* .avatar-male {
 	background-image: url("@/static/img/maleAvatar.png");
 }
 
 .avatar-female {
 	background-image: url("@/static/img/femaleAvatar.png");
-}
+} */
 
 .avatar-wrap {
 	width: 200rpx;

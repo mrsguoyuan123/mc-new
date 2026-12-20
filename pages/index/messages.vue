@@ -31,9 +31,9 @@
 					fontWeight: 'bold',
 					transform: 'scale(1.05)'
 				}" :inactiveStyle="{
-	color: '#606266',
-	transform: 'scale(1)'
-}" itemStyle="padding-left: 15px; padding-right: 15px; padding-bottom:5px;height: 34px;">
+					color: '#606266',
+					transform: 'scale(1)'
+				}" itemStyle="padding-left: 15px; padding-right: 15px; padding-bottom:5px;height: 34px;">
 			</u-tabs>
 
 
@@ -87,7 +87,7 @@
 <script>
 import {
 	getMeConversationsApi as fetchConversationsApi,
-	postConversationsByIdReadApi,
+	postConversationsByIdReadApi, putNotificationsReadbyidApi
 } from '@/api/frontApikit.js'
 import myTabbar from '@/components/myTabbar.vue'
 // import { toRaw } from 'vue'
@@ -354,6 +354,7 @@ export default {
 					confirmText: '我知道了',
 					success: result => {
 						if (result.confirm) {
+
 							this.markNotificationRead(res)
 						}
 					}
@@ -383,19 +384,26 @@ export default {
 			})
 			this.applyFilters()
 			this.calcTotalUnread()
+			uni.$emit('refreshTabbarUnread')
 		},
-		// 系统通知：仅将当前点击的这一条标记为已读（后端暂无单条通知已读接口，先本地标记）
-		markNotificationRead(item) {
-			if (!item || item.isRead) return
-			if (this.localReadNotificationIds.indexOf(item.id) === -1) {
-				this.localReadNotificationIds.push(item.id)
-			}
-			item.isRead = true
-			item.unreadCount = 0
-			item.showDot = false
-			this.applyFilters()
-			this.calcTotalUnread()
-		},
+		// 系统通知：仅将当前点击的这一条标记为已读
+async markNotificationRead(item) {
+  console.log(item)
+  if (!item.id) {
+    console.warn('id为空，跳过请求')
+    return
+  }
+  try {
+    const res = await putNotificationsReadbyidApi({ notificationId: item.id })
+    //  成功之后：重新加载对话列表（最稳妥，和后端状态一致）
+    await this.loadConversations()
+	uni.$emit('refreshTabbarUnread')
+  } catch (e) {
+    console.log('报错：', e)
+    uni.showToast({ title: '标记已读失败', icon: 'none' })
+  }
+},
+
 
 		formatTime(value) {
 			if (!value) return ''
@@ -544,5 +552,4 @@ export default {
 	flex-shrink: 0;
 	margin-left: 20rpx;
 }
-
 </style>

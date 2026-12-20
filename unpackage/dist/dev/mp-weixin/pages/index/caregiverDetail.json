@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "选择照护套餐",
+  "navigationBarBackgroundColor": "#ffffff",
+  "usingComponents": {
+    "u-icon": "/uni_modules/uview-ui/components/u-icon/u-icon",
+    "my-tabbar": "/components/myTabbar"
+  }
+}

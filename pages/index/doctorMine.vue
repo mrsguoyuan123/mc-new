@@ -4,15 +4,16 @@
 			<!-- 顶部渐变区域 -->
 			<view class="top-wrap">
 				<view class="user-info">
-					<!-- <view v-if="userList.gender === '女'" class="avatar avatar-female"></view>
-					<view v-else class="avatar avatar-male"></view> -->
-
-					<view class="avatar" v-if="userList && userList.avatar == null"
-						:class="userList.gender === '女' ? 'avatar-female' : 'avatar-male'"></view>
-
+					<view class="avatar" v-if="userList && (userList.avatar === null || userList.avatar === undefined || userList.avatar === '')">		
+					
+						<image class="avatar-img"
+							:src="userList.gender === '女' ? '/static/img/femaleAvatar.png' : '/static/img/maleAvatar.png'"
+							mode="aspectFill" />
+					</view>
 					<view v-else class="avatar-wrap">
 						<image class="avatar-img" :src="userList.avatar" mode="aspectFill"></image>
 					</view>
+
 					<view class="user-right">
 						<view class="name-row">
 							<text class="username">{{ userList.name || '医生' }}</text>
@@ -210,13 +211,13 @@ export default {
 			this.profileLoading = true
 			const localProfile = this.normalizeProfile(this.readCurrentUser())
 			this.form = localProfile
-			this.userList = localProfile
+			this.userList = localProfile;
 			try {
 				const res = await getDoctorProfileApi()
 				const profile = this.normalizeProfile(res)
 				this.form = profile
 				this.userList = profile
-				console.log(this.userList)
+				console.log(33333333333,this.userList)
 				this.originForm = JSON.parse(JSON.stringify(profile))
 				this.syncStoredProfile(profile)
 			} catch (error) {
@@ -361,12 +362,12 @@ export default {
 	background-color: #eef0f6;
 	max-width: 500px;
 	margin: 0 auto;
-	padding: 0 30rpx;
+	padding: 30rpx;
 	min-height: 100vh;
 	box-sizing: border-box;
 	padding-bottom: calc(120rpx + var(--safe-area-inset-bottom));
 	padding-bottom: 80px;
-	padding-top: calc(60rpx + var(--status-bar-height));
+	/* padding-top: calc(60rpx + var(--status-bar-height)); */
 }
 
 .page-my>.content-wrap {
@@ -389,7 +390,7 @@ export default {
 	box-shadow: 0 10rpx 24rpx rgba(15, 23, 42, 0.12);
 }
 
-.avatar-male {
+/* .avatar-male {
 
 	background-image: url("@/static/img/maleAvatar.png");
 
@@ -397,6 +398,16 @@ export default {
 
 .avatar-female {
 	background-image: url("@/static/img/femaleAvatar.png");
+} */
+/* .avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  overflow: hidden;
+} */
+.avatar-img {
+	width: 100%;
+	height: 100%;
 }
 
 .user-info {
@@ -574,6 +585,7 @@ export default {
 	height: 48rpx;
 	line-height: 48rpx;
 	color: #172033;
+	width: calc(100vw - 252rpx);
 }
 
 input.value {
@@ -642,6 +654,7 @@ textarea.value {
 	color: #98a2b3;
 	text-align: right;
 }
+
 </style>
 <style>
 uni-page-body {

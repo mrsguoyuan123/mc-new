@@ -7,11 +7,11 @@
 	},
 "lazyCodeLoading": "requiredComponents",
 
-	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
+	"pages": [ 
 		{
 			"path": "pages/index/login",
 			"style": {
-				"navigationBarTitleText": "",
+				"navigationStyle": "custom",
 				"disableScroll": true
 			}
 		},
@@ -24,7 +24,7 @@
 		
 		
 		{
-			"path": "pages/index/patientRegistration", //创建档案
+			"path": "pages/index/patientRegistration",
 			"style": {
 				"navigationBarTitleText": ""
 			}
@@ -32,8 +32,9 @@
 		{
 			"path": "pages/index/home",
 			"style": {
-				"navigationBarTitleText": ""
-			}
+			    "navigationBarTitleText": "首页",
+			    "navigationBarBackgroundColor": "#ffffff"
+			  }
 		},
 		
 		{
@@ -45,8 +46,9 @@
 		{
 			"path": "pages/index/healthCenter",
 			"style": {
-				"navigationBarTitleText": ""
-			}
+			    "navigationBarTitleText": "健康中心",
+			    "navigationBarBackgroundColor": "#ffffff"
+			  }
 		},
 		{
 			"path": "pages/index/messages",
@@ -80,30 +82,29 @@
 			    "navigationBarBackgroundColor": "#ffffff"
 			  }
 		},
-		{
-			"path": "pages/index/patient",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
+		
 
 		{
 			"path": "pages/index/mine",
 			"style": {
-				"navigationBarTitleText": ""
-			}
+			    "navigationBarTitleText": "个人中心",
+			    "navigationBarBackgroundColor": "#ffffff",
+				"disableScroll": true
+			  }
 		},
 		{
 			"path": "pages/index/service",
 			"style": {
-				"navigationBarTitleText": ""
-			}
+			    "navigationBarTitleText": "服务中",
+			    "navigationBarBackgroundColor": "#ffffff"
+			  }
 		},
 		{
 			"path": "pages/index/workBench",
 			"style": {
-				"navigationBarTitleText": ""
-			}
+			    "navigationBarTitleText": "客服工作台",
+			    "navigationBarBackgroundColor": "#ffffff"
+			  }
 		},
 		{
 			"path": "pages/index/systemCustomerService",
@@ -173,8 +174,9 @@
 		{
 			"path": "pages/index/caregiverIndex",
 			"style": {
-				"navigationStyle": "custom"
-			}
+			    "navigationBarTitleText": "陪诊服务",
+			    "navigationBarBackgroundColor": "#ffffff"
+			  }
 		},
 		{
 			"path": "pages/index/patientDetail",
@@ -192,8 +194,9 @@
 		{
 			"path": "pages/index/doctorMine",
 			"style": {
-				"navigationBarTitleText": ""
-			}
+			    "navigationBarTitleText": "个人中心",
+			    "navigationBarBackgroundColor": "#ffffff"
+			  }
 		},
 		{
 			"path": "pages/index/myHealthRecord",
@@ -206,7 +209,14 @@
 			"style": {
 				"navigationBarTitleText": ""
 			}
-		}
+		},
+		{
+  "path": "pages/index/dietPlan",
+  "style": {
+    "navigationBarTitleText": "饮食六餐",
+    "navigationStyle": "custom"
+  }
+}
 	
 
 

@@ -1,8 +1,9 @@
 @font-face {
   font-family: "custom-icon"; /* Project id 5225351 */
- src: url('~@/static/fonts/iconfont.woff2') format('woff2'),
-       url('~@/static/fonts/iconfont.woff') format('woff'),
-       url('~@/static/fonts/iconfont.ttf') format('truetype');
+  src: url('/static/fonts/iconfont.woff2?t=1797620049728') format('woff2'),
+     url('/static/fonts/iconfont.woff?t=1797620049728') format('woff'),
+     url('/static/fonts/iconfont.ttf?t=1797620049728') format('truetype');
+
 }
 
 .custom-icon {
@@ -11,6 +12,22 @@
   font-style: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.custom-icon-no-pic:before {
+  content: "\e787";
+}
+
+.custom-icon-book-open:before {
+  content: "\e718";
+}
+
+.custom-icon-lightning1:before {
+  content: "\e6d1";
+}
+
+.custom-icon-Lightning:before {
+  content: "\e7bb";
 }
 
 .custom-icon-user:before {
