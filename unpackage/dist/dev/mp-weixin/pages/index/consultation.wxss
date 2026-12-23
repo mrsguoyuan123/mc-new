@@ -30,7 +30,7 @@
 	background-color: #ffffff;
 	display: flex;
 	align-items: center;
-	padding: 20rpx 30rpx;
+	/* padding: 20rpx 30rpx; */
 }
 .nav-back.data-v-dfb4f442 {
 	width: 50rpx;

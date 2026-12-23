@@ -4,7 +4,7 @@
 		<view class="top-bar">
 			<view class="status-bar" :style="{ height: ((statusBarHeight || 0) + (menuButton.height || 0)) + 'px' }">
 			</view>
-			<view class="custom-nav">
+			<view class="custom-nav" :style="{ top: statusBarHeight + 'px' }">
 				<view class="nav-back" @click="handleBack">
 					<u-icon name="arrow-left" color="#1f2d3d" size="38rpx"></u-icon>
 				</view>
@@ -19,7 +19,8 @@
 			</view>
 		</view>
 
-		<!-- 加载态 -->
+	<view class="page-caregiverOder">
+			<!-- 加载态 -->
 		<view v-if="pageLoading" class="state-box">
 			<u-loading-icon mode="circle" color="#2563ff" size="48rpx"></u-loading-icon>
 			<text class="state-text">正在加载预约信息...</text>
@@ -128,6 +129,7 @@
 				<view class="bottom-placeholder"></view>
 			</scroll-view>
 		</template>
+	</view>
 
 		<myTabbar></myTabbar>
 		<u-toast ref="uToast"></u-toast>
@@ -390,6 +392,13 @@ export default {
 </script>
 
 <style scoped>
+.page-caregiverOder{
+	 background-color: #f7f8fa;
+    min-height: 100vh;
+    padding: 0 30rpx 120rpx;
+    padding-top: calc(var(--status-bar, 0px) + 88rpx);
+    box-sizing: border-box;
+}
 ::v-deep .u-toast__content__text {
 	line-height: 1.4 !important;
 }

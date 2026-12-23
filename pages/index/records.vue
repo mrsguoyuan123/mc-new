@@ -237,20 +237,8 @@
 		margin-top: 50rpx;
 	}
 
-	/* 状态栏高度，自动适配各手机 */
-	.status-bar {
-		height: var(--status-bar-height);
-		width: 100%;
-		/* background-color: #9c27b0; */
-	}
 
-	.custom-nav {
-		height: 44px;
-		/* background-color: #9c27b0; */
-		display: flex;
-		align-items: center;
-		padding: 0 30rpx;
-	}
+
 
 	.nav-back {
 		width: 70rpx;

@@ -3,7 +3,7 @@
 		<view class="top-bar">
 			<!-- 状态栏占位 -->
 			<view class="status-bar" :style="{height:((statusBarHeight +menuButton.height)||0)+'px'}"></view>
-			<view class="custom-nav">
+			<view class="custom-nav" :style="{ top: statusBarHeight + 'px' }">
 				<view class="nav-back" @click="handleBack()">
 					<u-icon name="arrow-left" color="#222" size="36rpx"></u-icon>
 				</view>

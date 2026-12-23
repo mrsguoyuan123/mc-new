@@ -3,7 +3,7 @@
 		<u-popup :show="true" mode="right" :round="0" :zIndex="10080" :safeAreaInsetBottom="false"
 			:closeOnClickOverlay="false" :mask-click="false">
 			<view class="full-chat-popup">
-				<view class="full-chat-header">
+				<view class="full-chat-header" :style="navigationHeaderStyle">
 					<view class="full-header-back" @click="close">
 						<u-icon name="arrow-left" color="#1f2937" size="22"></u-icon>
 					</view>
@@ -62,7 +62,8 @@
 					<view v-for="(msg, index) in chatMessages" :id="'chatMsg' + index" :key="msg.id"
 						class="full-msg-row" :class="[msg.type, { 'is-mention': msg.mentionMe }]">
 						<view v-if="msg.type === 'other'" class="full-msg-avatar other">
-							<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img">
+						<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img"
+							@error="handleChatAvatarError(msg)">
 							</image>
 							<u-icon v-else name="account-fill" color="#2563ff" size="24"></u-icon>
 						</view>
@@ -73,10 +74,19 @@
 								<text v-if="msg.mentionMe" class="full-mention-badge">@提醒</text>
 								<text class="full-sender-time">{{ msg.time }}</text>
 							</view>
-							<view class="full-bubble" :class="{ fail: msg.failed, 'mention-bubble': msg.mentionMe }">
+							<view class="full-bubble" :class="{ fail: msg.failed, 'mention-bubble': msg.mentionMe, 'image-bubble': msg.msgType === 'image' }">
 								<view class="bubble-content-wrap">
 									<view v-if="msg.mentionMe" class="mention-tip">@ 医生被@提醒，请优先查看</view>
-									<view class="content-row">
+									<view v-if="msg.msgType === 'image'" class="chat-image-wrap">
+										<image v-if="msg.imageUrl && !msg.imageError" :src="msg.imageUrl"
+											class="chat-message-image" mode="aspectFill"
+											@click="previewChatImage(msg)" @error="handleChatImageError(msg)"></image>
+										<view v-else class="chat-image-empty">
+											<u-icon name="photo" color="#98a2b3" size="30"></u-icon>
+											<text>图片暂不可用</text>
+										</view>
+									</view>
+									<view v-else class="content-row">
 										<text>{{ msg.content }}</text>
 
 									</view>
@@ -103,7 +113,8 @@
 							</view>
 						</view>
 						<view v-if="msg.type === 'mine'" class="full-msg-avatar mine">
-							<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img">
+							<image v-if="msg.avatar" :src="msg.avatar" mode="aspectFill" class="full-avatar-img"
+								@error="handleChatAvatarError(msg)">
 							</image>
 							<u-icon v-else name="account-fill" color="#ffffff" size="26"></u-icon>
 						</view>
@@ -224,7 +235,7 @@
 		<u-popup :show="archivePopupVisible" mode="right" :round="0" :zIndex="10100" :closeOnClickOverlay="false"
 			:mask-click="false">
 			<view class="archive-popup">
-				<view class="side-popup-header">
+				<view class="side-popup-header" :style="navigationHeaderStyle">
 					<view class="side-title-wrap">
 						<view class="side-title-icon blue">
 							<u-icon name="file-text" color="#2563ff" size="21"></u-icon>
@@ -324,7 +335,7 @@
 		<u-popup :show="memberPopupVisible" mode="right" :round="0" :zIndex="10100" :closeOnClickOverlay="false"
 			:mask-click="false">
 			<view class="member-popup">
-				<view class="side-popup-header">
+				<view class="side-popup-header" :style="navigationHeaderStyle">
 					<view class="side-title-wrap">
 						<view class="side-title-icon blue"><u-icon name="account-fill" color="#2563ff"
 								size="21"></u-icon>
@@ -414,6 +425,8 @@ import {
 	getDoctorPatientsByIdConversationApi,
 	getPatientsByIdProfileApi,
 	getAuthMeApi,
+	getMeAccountProfileApi,
+	getDoctorProfileApi,
 	getReplyTemplatesApi,
 	postReplyTemplatesApi
 } from '@/api/frontApikit.js'
@@ -440,6 +453,10 @@ export default {
 		currentUserId: {
 			type: [Number, String],
 			default: ''
+		},
+		customNavigation: {
+			type: Boolean,
+			default: false
 		}
 	},
 	data() {
@@ -471,6 +488,8 @@ export default {
 			chatPollTimer: null,
 			chatScrollTimer: null,
 			currentUser: {},
+			currentUserAvatar: '',
+			failedChatAvatars: {},
 			doctorDictId: '',
 			mentionDoctors: [],
 			mentionPickerVisible: false,
@@ -484,10 +503,21 @@ export default {
 			},
 			showTemplatePanel: false,
 			inputText: '',
-			templateList: []
+			templateList: [],
+			menuButtonRect: null
 		}
 	},
 	computed: {
+		navigationHeaderStyle() {
+			if (!this.customNavigation) return {}
+			const statusBarHeight = this.getStatusBarHeight()
+			const menu = this.menuButtonRect || {}
+			const menuBottom = Number(menu.bottom || 0)
+			const topInset = menuBottom > statusBarHeight
+				? menuBottom + 8
+				: statusBarHeight + 52
+			return { paddingTop: topInset + 'px' }
+		},
 		// 【既往病史】拼接
 		pastMedicalHistoryText() {
 			const mr = this.patientProfile?.medicalRecord || {}
@@ -587,6 +617,9 @@ export default {
 		}
 	},
 	watch: {
+		conversationMembers() {
+			this.refreshMessageAvatars()
+		},
 		conversationSeed: {
 			immediate: true,
 			handler() {
@@ -597,7 +630,9 @@ export default {
 	},
 	created() {
 		this.currentUser = this.readCurrentUser()
+		this.initNavigationMetrics()
 		this.resolveDoctorDictId()
+		this.loadCurrentUserProfile()
 		if (this.currentUser.role == 'CS') {
 			this.getTemplateList()
 
@@ -712,10 +747,30 @@ export default {
 		close() {
 			this.$emit('close')
 		},
+		initNavigationMetrics() {
+			if (!this.customNavigation) return
+			try {
+				if (typeof uni.getMenuButtonBoundingClientRect === 'function') {
+					const rect = uni.getMenuButtonBoundingClientRect()
+					if (rect && rect.bottom) this.menuButtonRect = rect
+				}
+			} catch (error) {
+				console.warn('[messagePop] 获取微信胶囊位置失败', error)
+			}
+		},
+		getStatusBarHeight() {
+			try {
+				const systemInfo = uni.getSystemInfoSync()
+				return Number(systemInfo.statusBarHeight || 0)
+			} catch (error) {
+				return 0
+			}
+		},
 		resetChatState() {
 			this.archivePopupVisible = false
 			this.memberPopupVisible = false
 			this.closeEditMessage()
+			this.failedChatAvatars = {}
 			this.currentConversation = null
 			this.conversationMembers = []
 			this.patientProfile = null
@@ -861,13 +916,30 @@ export default {
 		},
 		applyMessages(list) {
 			const nextMessages = (list || []).map((item, index) => this.normalizeChatMessage(item, index))
-			const nextSignature = nextMessages.map(msg =>
-				[msg.id, msg.type, msg.name, msg.content, msg.isEdited ? 1 : 0, msg.time, msg.mentionMe ? 1 : 0, (msg.mentionDoctorIds || []).join(',')].join('~')
-			).join('|')
+			const nextSignature = this.buildChatMessagesSignature(nextMessages)
 			if (nextSignature === this.chatMessagesSignature) return
 			this.chatMessages = nextMessages
 			this.chatMessagesSignature = nextSignature
 			this.scrollChatToBottom()
+		},
+		buildChatMessagesSignature(messages) {
+			return (messages || []).map(msg =>
+				[msg.id, msg.type, msg.name, msg.avatar, msg.imageUrl, msg.content, msg.isEdited ? 1 : 0, msg.time, msg.mentionMe ? 1 : 0, (msg.mentionDoctorIds || []).join(',')].join('~')
+			).join('|')
+		},
+		refreshMessageAvatars() {
+			if (!this.chatMessages.length) return
+			const hasMissingAvatar = this.chatMessages.some(message => !message.avatar && !this.failedChatAvatars[message.id])
+			if (!hasMissingAvatar) return
+			this.chatMessages = this.chatMessages.map(message => {
+				if (this.failedChatAvatars[message.id]) return Object.assign({}, message, { avatar: '' })
+				if (message.avatar) return message
+				let avatar = ''
+				if (message.type === 'mine') avatar = this.getCurrentUserAvatar()
+				if (!avatar) avatar = this.findMemberAvatar(message)
+				return avatar ? Object.assign({}, message, { avatar }) : message
+			})
+			this.chatMessagesSignature = this.buildChatMessagesSignature(this.chatMessages)
 		},
 		startChatPolling() {
 			this.stopChatPolling()
@@ -1081,14 +1153,14 @@ export default {
 				await this.loadChatMessages(false)
 				this.clearMentionSelection()
 				this.$emit('refresh')
-				// ✅ 发送成功关闭模板面板
+				// 发送成功关闭模板面板
 				this.showTemplatePanel = false
 			} catch (error) {
 				localMessage.sending = false
 				localMessage.failed = true
 				this.chatInput = text
 				this.handleError(error, '消息发送失败')
-				// ✅ 发送失败也关掉
+				//  发送失败也关掉
 				this.showTemplatePanel = false
 			} finally {
 				this.chatSending = false
@@ -1331,8 +1403,9 @@ export default {
 				this.scanRoleFromMemberData(data)
 			return {
 				id: data.id || data.userId || data.memberId || `member_${index}`,
+				userId: data.userId || data.staffId || data.doctorId || data.escortId || data.caregiverId || data.memberId || '',
 				name: parsed.name || data.name || data.nickname || data.staffName || data.patientName || '',
-				avatar: data.avatar || data.avatarUrl || data.headImg || '',
+				avatar: this.normalizeAvatarUrl(data),
 				phone: data.phone || data.mobile || data.contactPhone || data.telephone || '',
 				role: memberRole,
 				roleText: this.getRoleText(memberRole),
@@ -1382,7 +1455,7 @@ export default {
 			const birthDate = data.birthDate || data.birthday || data.dateOfBirth || ''
 			return {
 				name: data.name || data.patientName || data.nickname || '未命名患者',
-				avatar: data.avatar || data.avatarUrl || data.headImg || '',
+				avatar: this.normalizeAvatarUrl(data),
 				age,
 				ageText: age ? `${age}岁` : '年龄未填',
 				gender,
@@ -1412,29 +1485,37 @@ export default {
 			)
 			const wireType = String(source.type || source.msgType || source.messageType || 'TEXT').toUpperCase()
 			let content = source.content || source.text || source.message || source.body || ''
-			if ((wireType === 'IMAGE' || source.msgType === 'image') && !content) content = '[图片消息]'
+			const isImageMessage = wireType === 'IMAGE' || wireType === 'IMAGE_MESSAGE' ||
+				String(source.msgType || '').toLowerCase() === 'image'
 			if ((wireType === 'HEALTH_CARD' || wireType === 'HEALTH' || source.msgType === 'health') && !content) content = '[健康卡片消息]'
 			const mine = this.isMyChatMessage(source, senderType)
 			let msgType = 'text'
-			if (wireType === 'IMAGE' || wireType === 'IMAGE_MESSAGE' || source.msgType === 'image') msgType = 'image'
+			if (isImageMessage) msgType = 'image'
 			if (wireType === 'HEALTH_CARD' || wireType === 'HEALTH' || source.msgType === 'health') msgType = 'health'
 			const messageId = source.messageId || source.id || source.message_id || ''
 			const senderId = source.senderId || source.sender_id || source.userId || source.staffId || ''
 			const mentionDoctorIds = this.extractMentionDoctorIds(source)
 			const mentionMe = this.isMentionedMe(mentionDoctorIds)
-			return {
+			const imageUrl = isImageMessage ? this.resolveChatImageUrl(source) : ''
+			const senderName = source.senderName || source.staffName || source.name ||
+				(mine ? this.getCurrentUserName() : (this.getRoleText(senderType) || '群成员'))
+			const senderAvatar = this.normalizeAvatarUrl(source.sender || source.senderInfo || source.userInfo || {
+				avatar: source.senderAvatar || source.avatar || source.avatarUrl || source.headImg || source.headImage || ''
+			})
+			const message = {
 				id: messageId || source.clientSeq || `popup_msg_${index}`,
 				messageId,
 				clientSeq: source.clientSeq || '',
 				senderType,
 				senderId,
 				type: mine ? 'mine' : 'other',
-				name: source.senderName || source.staffName || source.name ||
-					(mine ? this.getCurrentUserName() : (this.getRoleText(senderType) || '群成员')),
-				avatar: source.avatar || source.senderAvatar || source.avatarUrl || (mine ? this.getCurrentUserAvatar() : ''),
+				name: senderName,
+				avatar: senderAvatar || (mine ? this.getCurrentUserAvatar() : ''),
 				roleText: this.getRoleText(senderType),
 				msgType,
 				content,
+				imageUrl,
+				imageError: false,
 				mentionDoctorIds,
 				mentionMe,
 				time: this.formatDateTime(source.createTime || source.sendTime || source.time || source.updateTime),
@@ -1444,6 +1525,61 @@ export default {
 				failed: source.failed === true,
 				raw: source
 			}
+			if (!message.avatar) message.avatar = this.findMemberAvatar(message)
+			if (this.failedChatAvatars[message.id]) message.avatar = ''
+			return message
+		},
+		resolveChatImageUrl(source) {
+			const raw = source || {}
+			let extra = raw.extraJson || raw.extra || {}
+			if (typeof extra === 'string') {
+				try {
+					extra = JSON.parse(extra)
+				} catch (error) {
+					extra = {}
+				}
+			}
+			const candidates = [raw.imageUrl, raw.image, raw.img, raw.photo, raw.fileUrl, raw.url,
+				extra.imageUrl, extra.image, extra.img, extra.photo, extra.fileUrl, extra.url]
+			for (let index = 0; index < candidates.length; index += 1) {
+				const url = this.normalizeAvatarUrl(candidates[index])
+				if (url) return url
+			}
+			let content = raw.content
+			if (typeof content === 'string' && /^\s*[\[{]/.test(content)) {
+				try {
+					content = JSON.parse(content)
+				} catch (error) {
+					content = ''
+				}
+			}
+			if (content && typeof content === 'object') {
+				const contentUrl = this.normalizeAvatarUrl(content)
+				if (contentUrl) return contentUrl
+			} else if (typeof content === 'string' && this.isChatImagePath(content)) {
+				return this.normalizeAvatarUrl(content)
+			}
+			return ''
+		},
+		isChatImagePath(value) {
+			const path = String(value || '').trim()
+			if (!path || path === '[图片消息]' || /\s/.test(path)) return false
+			if (/^(https?:|wxfile:|blob:|data:image|file:|cloud:|\/?files\/|\/?api\/v1\/files\/|static\/|@\/|\.{1,2}\/)/i.test(path)) return true
+			if (/^(chat|common|medical|attachment|avatar|checkin|meal|diet)\//i.test(path)) return true
+			return /\.(?:png|jpe?g|gif|webp|bmp|svg|heic|heif)(?:[?#]|$)/i.test(path)
+		},
+		previewChatImage(message) {
+			if (!message || !message.imageUrl) return
+			const urls = this.chatMessages
+				.filter(item => item.msgType === 'image' && item.imageUrl && !item.imageError)
+				.map(item => item.imageUrl)
+			uni.previewImage({
+				current: message.imageUrl,
+				urls: urls.length ? urls : [message.imageUrl]
+			})
+		},
+		handleChatImageError(message) {
+			if (message) message.imageError = true
 		},
 		// 解析消息 extraJson 中的 @ 医生库 ID 名单，兼容字符串/对象两种形态
 		extractMentionDoctorIds(source) {
@@ -1518,6 +1654,89 @@ export default {
 				user.uid ||
 				''
 		},
+		extractAvatarUrl(source) {
+			if (!source) return ''
+			if (typeof source === 'string') return source.trim()
+			if (typeof source !== 'object') return ''
+			const nested = source.user || source.profile || source.staff || source.doctor || source.account || {}
+			return source.avatar || source.avatarUrl || source.headImg || source.headImage ||
+				source.photo || source.photoUrl || source.fileUrl || source.imageUrl ||
+				nested.avatar || nested.avatarUrl || nested.headImg || nested.headImage ||
+				nested.photo || nested.photoUrl || nested.fileUrl || nested.imageUrl || ''
+		},
+		normalizeAvatarUrl(value) {
+			let path = this.extractAvatarUrl(value)
+			if (!path || typeof path !== 'string') return ''
+			path = path.trim()
+			if (!path || path.charAt(0) === '{' || path.charAt(0) === '[') return ''
+			if (/^\/\//.test(path)) path = 'https:' + path
+			if (/^http:\/\//i.test(path)) path = path.replace(/^http:\/\//i, 'https://')
+			if (/^(https?|wxfile|blob|data|file|cloud):/i.test(path)) return path
+			if (/^[a-zA-Z]:[\\/]/.test(path)) return path
+			if (/^@?\/?static\//i.test(path)) return '/' + path.replace(/^@?\//, '')
+			const origin = 'https://followup.ijunyuan.cn'
+			const apiBase = origin + '/api/v1'
+			path = path.replace(/\\/g, '/')
+			if (/^\/?api\/v1\//i.test(path)) return origin + '/' + path.replace(/^\/+/, '')
+			if (/^\/?files\//i.test(path)) return apiBase + '/' + path.replace(/^\/+/, '')
+			if (/^\/?avatar\//i.test(path)) return apiBase + '/files/' + path.replace(/^\/+/, '')
+			if (path.charAt(0) === '/') return apiBase + path
+			return apiBase + '/files/' + path.replace(/^\/+/, '')
+		},
+		async loadCurrentUserProfile() {
+			try {
+				const result = this.normalizedRole === 'DOCTOR'
+					? await getDoctorProfileApi()
+					: await getMeAccountProfileApi()
+				const profile = result && (result.profile || result.doctor || result.staff || result.account || result.user)
+					? (result.profile || result.doctor || result.staff || result.account || result.user)
+					: (result || {})
+				const avatar = this.normalizeAvatarUrl(profile)
+				if (!avatar) return
+				this.currentUserAvatar = avatar
+				this.currentUser = Object.assign({}, this.currentUser, {
+					avatar,
+					avatarUrl: avatar,
+					name: this.currentUser.name || profile.name || profile.realName || profile.doctorName || ''
+				})
+				try {
+					const stored = this.readCurrentUser()
+					uni.setStorageSync('userInfo', Object.assign({}, stored, {
+						avatar,
+						avatarUrl: avatar
+					}))
+				} catch (error) {}
+				this.refreshMessageAvatars()
+			} catch (error) {
+				console.warn('[messagePop] 当前用户头像加载失败', error)
+			}
+		},
+		findMemberAvatar(message) {
+			if (!message || !Array.isArray(this.conversationMembers)) return ''
+			const senderId = String(message.senderId || '').trim()
+			const senderName = String(message.name || '').trim()
+			let fallback = ''
+			for (let index = 0; index < this.conversationMembers.length; index += 1) {
+				const member = this.conversationMembers[index] || {}
+				const memberIds = [member.userId, member.staffId, member.doctorId, member.escortId,
+					member.caregiverId, member.memberId, member.id]
+					.map(value => String(value || '').trim())
+					.filter(Boolean)
+				const sameId = !!(senderId && memberIds.indexOf(senderId) > -1)
+				const sameName = !sameId && senderName && member.name && senderName === member.name &&
+					(!senderId || !memberIds.length)
+				if (!sameId && !sameName) continue
+				const avatar = this.normalizeAvatarUrl(member.avatar)
+				if (sameId && avatar) return avatar
+				if (!fallback && avatar) fallback = avatar
+			}
+			return fallback
+		},
+		handleChatAvatarError(message) {
+			if (!message || !message.id) return
+			this.$set(this.failedChatAvatars, message.id, true)
+			message.avatar = ''
+		},
 		normalizeSenderRole(role) {
 			return this.normalizeRoleValue(role)
 		},
@@ -1567,7 +1786,7 @@ export default {
 		},
 		getCurrentUserAvatar() {
 			const user = this.currentUser || {}
-			return user.avatar || user.avatarUrl || user.headImg || user.headImage || ''
+			return this.currentUserAvatar || this.normalizeAvatarUrl(user)
 		},
 		getCurrentSenderType() {
 			if (this.normalizedRole === 'CS') return 'CS'
@@ -2008,6 +2227,50 @@ export default {
 	color: #cf1322;
 }
 
+.full-bubble.image-bubble {
+	padding: 0;
+	background: transparent;
+	box-shadow: none;
+	overflow: hidden;
+}
+
+.full-msg-row.mine .full-bubble.image-bubble {
+	background: transparent;
+}
+
+.chat-image-wrap {
+	width: 320rpx;
+	max-width: 100%;
+	border-radius: 20rpx;
+	overflow: hidden;
+	background: #eef2f7;
+}
+
+.chat-message-image {
+	display: block;
+	width: 320rpx;
+	height: 320rpx;
+	max-width: 100%;
+	background: #eef2f7;
+}
+
+.chat-image-empty {
+	width: 320rpx;
+	height: 220rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	color: #98a2b3;
+	font-size: 22rpx;
+	background: #f2f4f7;
+}
+
+.chat-image-empty text {
+	margin-top: 12rpx;
+}
+
 .full-mine-meta {
 	display: flex;
 	align-items: center;
@@ -2041,6 +2304,7 @@ export default {
 .footer-inner {
 	display: flex;
 	align-items: center;
+	gap: 12rpx;
 }
 
 .chat-plus-btn {
@@ -2063,10 +2327,10 @@ export default {
 	height: 72rpx;
 	line-height: 72rpx;
 	padding: 0 24rpx;
-	margin: 0 12rpx;
+	/* margin: 0 12rpx; */
 	background: #f3f6fb;
 	border: 1rpx solid #e4e9f2;
-	border-radius: 999rpx;
+	border-radius: 20rpx;
 	font-size: 25rpx;
 	color: #263247;
 	box-sizing: border-box;
@@ -2212,8 +2476,11 @@ export default {
 }
 
 .side-body-scroll {
-	flex: 1;
+	flex: 1 1 0;
+	height: 0;
 	min-height: 0;
+	overflow: hidden;
+	-webkit-overflow-scrolling: touch;
 	padding: 22rpx 24rpx;
 	box-sizing: border-box;
 }

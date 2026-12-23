@@ -1,7 +1,7 @@
 <template>
 	<view class="page-profile">
 		<view class="status-bar" :style="{ height: (statusBarHeight || 0) + 'px' }"></view>
-		<view class="custom-nav">
+		<view class="custom-nav" :style="{ top: statusBarHeight + 'px' }">
 			
 			<view class="nav-back" @click="handleBack()">
 					<u-icon name="arrow-left" color="#222" size="36rpx"></u-icon>
@@ -491,6 +491,8 @@ page {
 	min-height: 100vh;
 	background: #f7f8fa;
 	padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+	padding-top: calc(var(--status-bar, 0px) + 88rpx);
+    box-sizing: border-box;
 }
 
 .status-bar {

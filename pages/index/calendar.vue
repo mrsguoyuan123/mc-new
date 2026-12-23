@@ -1,5 +1,48 @@
 <template>
 	<view class="calendar-page">
+		<view v-show="showReminderPopup && currentReminder" mask-click="false">
+			<view class="reminder-card">
+				<view class="flex-start">
+					<view class="remind-icon">
+						<text class="custom-icon custom-icon-bell-ring" style="font-size:40rpx;color:#fff;"></text>
+					</view>
+					<view>
+						<view class="card-header">
+
+							<view class="title-wrap">
+								<text class="title">服务提醒</text>
+								<text class="tag">{{ bookingStatusText }}</text>
+							</view>
+						</view>
+						<view class="flex-start">
+							<view class="main-text">
+								{{ formatMinuteToText((currentReminder && currentReminder.minutesUntil) || 0) }}后开始
+							</view>
+							<view class="main-text">
+								{{ serviceTypeName }}
+
+							</view>
+						</view>
+						<view class="sub-text">
+							{{ (currentReminder && currentReminder.patientName) || '' }} · {{ (currentReminder &&
+								currentReminder.startAt ? currentReminder.startAt.slice(11, 16) : '') }} · {{
+								(currentReminder
+									&&
+									currentReminder.serviceLocation) || '' }} {{ (currentReminder &&
+								currentReminder.meetingPoint)
+								|| ''
+							}}
+						</view>
+
+					</view>
+				</view>
+				<view class="btn-row">
+					<button class="btn-primary" @click="openOrderDetailPopup(currentReminder.bookingId)">查看服务详情</button>
+					<button class="btn-default" @click="onReminderKnow">知道了</button>
+				</view>
+			</view>
+		</view>
+
 		<view class="top-header">
 			<view class="title-wrap">
 				<view class="page-title">日历</view>
@@ -148,7 +191,7 @@
 
 <script>
 import myTabbar from "@/components/myTabbar.vue";
-import { getEscortSchedulesApi, getEscortOrdersApi, getEscortOrdersByIdApi } from '@/api/frontApikit.js'
+import { getEscortSchedulesApi, getEscortOrdersApi, getEscortServiceReminderApi, putEscortReminderDismissApi, getEscortOrdersByIdApi } from '@/api/frontApikit.js'
 import caregiverOrderDetailPop from '@/components/pop/caregiverOrderDetailPop.vue'
 export default {
 	components: {
@@ -183,10 +226,44 @@ export default {
 			},
 			orderDetailPopupVisible: false,
 			currentDetailOrder: {},
-			activeBook: {}
+			activeBook: {},
+			currentReminder: {},
+			showReminderPopup: true,
+			bookingStatusMap: {
+				WAIT_ACCEPT: '待接单',
+				CONFIRMED: '已确认',
+				IN_SERVICE: '服务中',
+				COMPLETED: '已完成',
+				CANCELLED: '已取消'
+			}, bookingStatusClassMap: {
+				WAIT_ACCEPT: 'tag-wait',
+				CONFIRMED: 'tag-confirmed',
+				IN_SERVICE: 'tag-ing',
+				COMPLETED: 'tag-success',
+				CANCELLED: 'tag-danger'
+			},
+			serviceTypeMap: {
+				HOSPITAL_ESCORT: '院内陪诊',
+				FOLLOW_UP_ESCORT: '复诊陪诊',
+				EXAM_ESCORT: '检查陪同',
+				MEDICATION_PICKUP: '取药陪同',
+				HOME_ASSIST: '上门协助健康管理'
+			},
+
 		}
 	},
 	computed: {
+		serviceTypeName() {
+			if (!this.currentReminder || !this.currentReminder.serviceType) return ''
+			return this.serviceTypeMap[this.currentReminder.serviceType] || this.currentReminder.serviceType
+		},
+		bookingStatusClass() {
+			if (!this.currentReminder || !this.currentReminder.status) return ''
+			return this.bookingStatusClassMap[this.currentReminder.status] || ''
+		}, bookingStatusText() {
+			if (!this.currentReminder || !this.currentReminder.status) return ''
+			return this.bookingStatusMap[this.currentReminder.status] || this.currentReminder.status
+		},
 		// 原生月份选择器值
 		selectedYearMonth() {
 			return `${this.year}-${String(this.month).padStart(2, '0')}`
@@ -215,6 +292,7 @@ export default {
 	mounted() {
 		this.buildCalendar()
 		this.loadMonthSchedules()
+		this.getEscortServiceReminder()
 		// this.loadOrderStats()
 	},
 	watch: {
@@ -232,14 +310,63 @@ export default {
 		}
 	},
 	methods: {
-		
+		formatMinuteToText(totalMin) {
+			if (totalMin <= 0) return '服务已开始'
+			const h = Math.floor(totalMin / 60)
+			const m = totalMin % 60
+			if (h > 0) {
+				return `${h}小时${m > 0 ? m + '分钟' : ''}`
+			} else {
+				return `${m}分钟`
+			}
+		},
+		// 知道了：关闭提醒
+		async onReminderKnow() {
+			const item = this.currentReminder
+			if (!item?.bookingId) return
+			try {
+				await putEscortReminderDismissApi({ bookingId: item.bookingId })
+				this.showReminderPopup = false
+				uni.showToast({ title: '已关闭提醒' })
+			} catch (e) {
+				uni.showToast({ title: '操作失败', icon: 'none' })
+			}
+		},
+		async getEscortServiceReminder() {
+			// alert()
+			try {
+
+				const result = await getEscortServiceReminderApi()
+				this.currentReminder = result;
+				// this.currentReminder = {
+				// 	bookingId: "2134781657928531969",
+				// 	endAt: "2026-12-22T08:41:00",
+				// 	meetingPoint: null,
+				// 	minutesUntil: 800,
+				// 	patientId: 501,
+				// 	patientName: "张三",
+				// 	serviceDate: "2026-12-22",
+				// 	serviceLocation: "浙江省人民医院",
+				// 	serviceType: "HOSPITAL_ESCORT",
+				// 	startAt: "2026-12-22T06:41:00",
+				// 	status: "CONFIRMED",
+				// }
+				// console.log(333333333, result)
+				this.showReminderPopup = true
+			} catch (error) {
+
+			} finally {
+
+			}
+		},
 		openOrderDetailPopup(id) {
 			// this.getOrderDetail(id)
+			console.log(id)
 			this.currentDetailOrder = { id: id }
 			this.orderDetailPopupVisible = true
 		},
 
-				closeOrderDetailPopup() {
+		closeOrderDetailPopup() {
 			this.orderDetailPopupVisible = false
 			this.currentDetailOrder = null
 		},
@@ -1285,5 +1412,140 @@ export default {
 	font-size: 25rpx;
 	font-weight: 500;
 
+}
+
+.reminder-card {
+	/* width: 84%; */
+	background: #fff8ec;
+	border: 1px solid #fae2b9;
+	border-radius: 20rpx;
+	padding: 20rpx 30rpx;
+	box-sizing: border-box;
+	margin-bottom: 20rpx;
+}
+
+.reminder-card .flex-start {
+	gap: 20rpx
+}
+
+.card-header {
+	display: flex;
+	align-items: center;
+	gap: 20rpx;
+	margin-bottom: 24rpx;
+}
+
+.bell-icon {
+	width: 80rpx;
+	height: 80rpx;
+	background: #ff6b26;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #fff;
+	font-size: 36rpx;
+}
+
+.title-wrap {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.reminder-card .title {
+	font-size: 24rpx;
+	font-weight: bold;
+	color: #333;
+	color: #ff6b26;
+}
+
+.reminder-card .tag {
+	background: #ffe9d9;
+	color: #ff6b26;
+	padding: 6rpx 16rpx;
+	border-radius: 20rpx;
+	font-size: 22rpx;
+}
+
+.reminder-card .main-text {
+	font-size: 28rpx;
+	font-weight: bold;
+	color: #222;
+	margin-bottom: 16rpx;
+}
+
+.reminder-card .sub-text {
+	font-size: 26rpx;
+	color: #666;
+	margin-bottom: 20rpx;
+}
+
+.reminder-card .btn-row {
+	display: flex;
+	gap: 24rpx;
+	font-size: 26rpx;
+}
+
+.reminder-card .btn-primary {
+	flex: 1;
+	background: #ff6b26;
+	color: #fff;
+	border-radius: 999rpx;
+	border: none;
+	font-size: 32rpx;
+	line-height: 60rpx;
+	height: 60rpx;
+	font-size: 26rpx;
+}
+
+.reminder-card .btn-default {
+	font-size: 26rpx;
+	flex: 1;
+	background: #ffffff;
+	color: #333;
+	border: 1rpx solid #ddd;
+	border-radius: 999rpx;
+	font-size: 32rpx;
+	line-height: 60rpx;
+	height: 60rpx;
+	font-size: 26rpx;
+
+}
+
+.remind-icon {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	width: 80rpx;
+	height: 80rpx;
+	flex-shrink: 1;
+	background: #ff6b26;
+	border-radius: 20rpx;
+}
+
+.tag-wait {
+	background: #fff7e6;
+	color: #fa8c16;
+}
+
+.tag-confirmed {
+	background: #e6f4ff;
+	color: #1677ff;
+}
+
+.tag-ing {
+	background: #f0f9ff;
+	color: #0284c7;
+}
+
+.tag-success {
+	background: #f0fdf4;
+	color: #10b981;
+}
+
+.tag-danger {
+	background: #fef2f2;
+	color: #ef4444;
 }
 </style>

@@ -519,4 +519,120 @@
 	font-size: 25rpx;
 	font-weight: 500;
 }
+.reminder-card.data-v-c46ec9d8 {
+	/* width: 84%; */
+	background: #fff8ec;
+	border: 1px solid #fae2b9;
+	border-radius: 20rpx;
+	padding: 20rpx 30rpx;
+	box-sizing: border-box;
+	margin-bottom: 20rpx;
+}
+.reminder-card .flex-start.data-v-c46ec9d8 {
+	gap: 20rpx
+}
+.card-header.data-v-c46ec9d8 {
+	display: flex;
+	align-items: center;
+	gap: 20rpx;
+	margin-bottom: 24rpx;
+}
+.bell-icon.data-v-c46ec9d8 {
+	width: 80rpx;
+	height: 80rpx;
+	background: #ff6b26;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #fff;
+	font-size: 36rpx;
+}
+.title-wrap.data-v-c46ec9d8 {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+.reminder-card .title.data-v-c46ec9d8 {
+	font-size: 24rpx;
+	font-weight: bold;
+	color: #333;
+	color: #ff6b26;
+}
+.reminder-card .tag.data-v-c46ec9d8 {
+	background: #ffe9d9;
+	color: #ff6b26;
+	padding: 6rpx 16rpx;
+	border-radius: 20rpx;
+	font-size: 22rpx;
+}
+.reminder-card .main-text.data-v-c46ec9d8 {
+	font-size: 28rpx;
+	font-weight: bold;
+	color: #222;
+	margin-bottom: 16rpx;
+}
+.reminder-card .sub-text.data-v-c46ec9d8 {
+	font-size: 26rpx;
+	color: #666;
+	margin-bottom: 20rpx;
+}
+.reminder-card .btn-row.data-v-c46ec9d8 {
+	display: flex;
+	gap: 24rpx;
+	font-size: 26rpx;
+}
+.reminder-card .btn-primary.data-v-c46ec9d8 {
+	flex: 1;
+	background: #ff6b26;
+	color: #fff;
+	border-radius: 999rpx;
+	border: none;
+	font-size: 32rpx;
+	line-height: 60rpx;
+	height: 60rpx;
+	font-size: 26rpx;
+}
+.reminder-card .btn-default.data-v-c46ec9d8 {
+	font-size: 26rpx;
+	flex: 1;
+	background: #ffffff;
+	color: #333;
+	border: 1rpx solid #ddd;
+	border-radius: 999rpx;
+	font-size: 32rpx;
+	line-height: 60rpx;
+	height: 60rpx;
+	font-size: 26rpx;
+}
+.remind-icon.data-v-c46ec9d8 {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	width: 80rpx;
+	height: 80rpx;
+	flex-shrink: 1;
+	background: #ff6b26;
+	border-radius: 20rpx;
+}
+.tag-wait.data-v-c46ec9d8 {
+	background: #fff7e6;
+	color: #fa8c16;
+}
+.tag-confirmed.data-v-c46ec9d8 {
+	background: #e6f4ff;
+	color: #1677ff;
+}
+.tag-ing.data-v-c46ec9d8 {
+	background: #f0f9ff;
+	color: #0284c7;
+}
+.tag-success.data-v-c46ec9d8 {
+	background: #f0fdf4;
+	color: #10b981;
+}
+.tag-danger.data-v-c46ec9d8 {
+	background: #fef2f2;
+	color: #ef4444;
+}
 

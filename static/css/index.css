@@ -850,3 +850,50 @@ page {
 }
 
 /* myhealth */
+.status-bar {
+	background: #fff;
+}
+
+.custom-nav {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 999;
+	background: #ffffff;
+	display: flex;
+	align-items: center;
+	height: 88rpx;
+	padding: 0 24rpx;
+	box-sizing: border-box;
+}
+
+.nav-back {
+	width: 60rpx;
+	height: 60rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.title-wrap {
+	flex: 1;
+	margin: 0 16rpx;
+}
+
+.main-title {
+	font-size: 28rpx;
+	font-weight: bold;
+	color: #222;
+}
+
+.nav-sub-title {
+	font-size: 24rpx;
+	color: #888;
+	margin-top: 6rpx;
+}
+
+.menu-space {
+	flex-shrink: 0;
+}

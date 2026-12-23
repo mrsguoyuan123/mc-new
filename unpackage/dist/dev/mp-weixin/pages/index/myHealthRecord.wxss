@@ -1,13 +1,4 @@
 
-.custom-nav.data-v-022e8d22 {
-  height: 44px;
-  background-color: #ffffff;
-  display: flex;
-  align-items: center;
-  padding: 0 30rpx;
-  background: linear-gradient(180deg, #4080ff 0%, #70b0ff 100%);
-  color: #fff;
-}
 .nav-back.data-v-022e8d22 {
   width: 70rpx;
 }
@@ -29,7 +20,7 @@
   padding: 20rpx 20rpx calc(40rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   background: #f3f6fb;
-  background: linear-gradient(180deg, #70b0ff 0%, #ffffff 5%, #f7f7f7 100%);
+  /* background: linear-gradient(180deg, #70b0ff 0%, #ffffff 5%, #f7f7f7 100%); */
 }
 .state-card.data-v-022e8d22 {
   margin: 180rpx 32rpx;
@@ -263,7 +254,8 @@
   display: block;
   font-size: 24rpx;
   line-height: 1.4;
-  font-weight: 600;
+  font-weight: 500;
+  margin-top:10rpx;
   color: #333;
   word-break: break-all;
 }

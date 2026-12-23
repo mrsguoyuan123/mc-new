@@ -81,13 +81,22 @@
 
 		</view>
 
+		<view class="list-footer" v-if="chatHistory.length && activeCategory !== 'human'">
+			<text v-if="loadingMore">加载中...</text>
+			<text v-else-if="notificationHasMore" @click="loadMoreNotifications">
+				上拉或点击加载更多
+			</text>
+			<text v-else-if="systemNotificationList.length">没有更多了</text>
+		</view>
+		<view class="empty-tip" v-if="!loading && !chatHistory.length">暂无消息</view>
+
 		<myTabbar :current="2"></myTabbar>
 	</view>
 </template>
 <script>
 import {
 	getMeConversationsApi as fetchConversationsApi,
-	postConversationsByIdReadApi, putNotificationsReadbyidApi
+	postConversationsByIdReadApi, putNotificationsReadbyidApi, getNotificationsApi
 } from '@/api/frontApikit.js'
 import myTabbar from '@/components/myTabbar.vue'
 // import { toRaw } from 'vue'
@@ -148,7 +157,13 @@ export default {
 			systemNotificationList: [],
 			allMessageList: [],
 			chatHistory: [],
-			localReadNotificationIds: []
+			localReadNotificationIds: [],
+			notificationPage: 1,
+			notificationPageSize: 10,
+			notificationTotal: 0,
+			notificationHasMore: false,
+			loadingMore: false,
+			notificationRequestId: 0
 		};
 	},
 	onLoad() {
@@ -157,6 +172,14 @@ export default {
 	},
 	onShow() {
 		this.loadConversations()
+	},
+	onPullDownRefresh() {
+		this.loadConversations(false).finally(() => {
+			uni.stopPullDownRefresh()
+		})
+	},
+	onReachBottom() {
+		this.loadMoreNotifications()
 	},
 	mounted() {
 		this.$nextTick(() => {
@@ -185,55 +208,46 @@ export default {
 
 		},
 
-		async loadConversations() {
+		async loadConversations(showLoading = true) {
+			if (this.loading) return
+			const requestId = ++this.notificationRequestId
+			this.loadingMore = false
 			this.loading = true
-			uni.showLoading({
-				title: '加载中...',
-				mask: true
-			})
+			if (showLoading) {
+				uni.showLoading({
+					title: '加载中...',
+					mask: true
+				})
+			}
 			try {
 				const result = await fetchConversationsApi()
 
 				const data = result || {}
 				this.conversationList = this.normalizeConversations(data.conversations || [])
-				this.systemNotificationList = this.normalizeNotifications(data.systemNotifications || [])
-				this.allMessageList = this.conversationList.concat(this.systemNotificationList)
-				this.applyFilters()
-				const totalCount = this.allMessageList.length
-				// 重新生成新数组，触发响应式更新
-				this.messageList = [
-					{
-						name: totalCount > 0 ? `全部（${totalCount}）` : '全部',
-						count: totalCount
-					},
-					{
-						name: '健康管理团队',
-						type: "human",
-						count: this.conversationList.length
-					},
-					{
-						name: '系统通知',
-						type: "system",
-						count: this.systemNotificationList.length
-					}
-				]
-				this.tabKey += 1
-				console.log('messageList', this.messageList)
-				// 计算未读总数，更新tab红点
-				this.calcTotalUnread()
 
-				if (!this.allMessageList.length) {
-					uni.showToast({
-						title: '暂无消息',
-						icon: 'none'
-					})
+				let notifications = data.systemNotifications || []
+				this.notificationPage = 1
+				this.notificationTotal = notifications.length
+				this.notificationHasMore = false
+				try {
+					const pageData = await this.fetchNotificationPage(1)
+					notifications = pageData.rows
+					this.notificationTotal = pageData.total
+					this.notificationHasMore = pageData.hasMore
+				} catch (error) {
+					console.log('获取系统通知失败，使用会话接口返回的通知：', error)
 				}
+				if (requestId !== this.notificationRequestId) return
+				this.systemNotificationList = this.normalizeNotifications(notifications)
+				this.syncMessageSummary()
+				this.tabKey += 1
 			} catch (e) {
 				console.log('获取消息列表失败：', e)
 				this.conversationList = []
 				this.systemNotificationList = []
 				this.allMessageList = []
 				this.chatHistory = []
+				this.notificationHasMore = false
 				// 清空角标
 				this.tabList[2].badge = ''
 				uni.showToast({
@@ -242,8 +256,70 @@ export default {
 				})
 			} finally {
 				this.loading = false
-				uni.hideLoading()
+				if (showLoading) uni.hideLoading()
 			}
+		},
+		async fetchNotificationPage(page) {
+			const result = await getNotificationsApi({
+				page,
+				pageSize: this.notificationPageSize
+			})
+			const data = result || {}
+			const rows = Array.isArray(result) ? result : (data.list || data.records || data.rows ||
+				data.items || data.notifications || [])
+			const hasTotal = data.total !== undefined && data.total !== null
+			const total = hasTotal ? Number(data.total) : rows.length
+			const hasNext = data.hasNext === true || data.hasMore === true
+			const hasMore = hasNext || (hasTotal ? page * this.notificationPageSize < total :
+				rows.length >= this.notificationPageSize)
+			return { rows, total, hasMore }
+		},
+		async loadMoreNotifications() {
+			if (this.loading || this.loadingMore || !this.notificationHasMore ||
+				this.activeCategory === 'human') return
+			const requestId = this.notificationRequestId
+			const nextPage = this.notificationPage + 1
+			this.loadingMore = true
+			try {
+				const pageData = await this.fetchNotificationPage(nextPage)
+				if (requestId !== this.notificationRequestId) return
+				const existingIds = {}
+				this.systemNotificationList.forEach(item => {
+					existingIds[String(item.id)] = true
+				})
+				const incoming = this.normalizeNotifications(pageData.rows).filter(item => {
+					if (existingIds[String(item.id)]) return false
+					existingIds[String(item.id)] = true
+					return true
+				})
+				this.systemNotificationList = this.systemNotificationList.concat(incoming)
+				this.notificationPage = nextPage
+				this.notificationTotal = pageData.total
+				this.notificationHasMore = pageData.hasMore
+				this.syncMessageSummary()
+			} catch (error) {
+				console.log('加载更多通知失败：', error)
+			} finally {
+				if (requestId === this.notificationRequestId) this.loadingMore = false
+			}
+		},
+		syncMessageSummary() {
+			this.allMessageList = this.conversationList.concat(this.systemNotificationList)
+			const totalCount = this.allMessageList.length
+			this.messageList = [{
+				name: totalCount > 0 ? `全部（${totalCount}）` : '全部',
+				count: totalCount
+			}, {
+				name: '健康管理团队',
+				type: 'human',
+				count: this.conversationList.length
+			}, {
+				name: '系统通知',
+				type: 'system',
+				count: this.systemNotificationList.length
+			}]
+			this.applyFilters()
+			this.calcTotalUnread()
 		},
 		normalizeConversations(list) {
 			return (list || []).map(item => {
@@ -253,8 +329,8 @@ export default {
 					name: item.name || '私人健康顾问',
 					type: item.type || 'human',
 					lastMsg: item.lastMsg || '',
-					rawTime: item.time || '',
-					time: this.formatTime(item.time),
+					rawTime: item.createTime || item.sendTime || item.time || '',
+					time: this.formatTime(item.createTime || item.sendTime || item.time),
 					unreadCount: unreadCount,
 					showDot: unreadCount > 0,
 					bgColor: '#E8F0FF'
@@ -275,8 +351,8 @@ export default {
 					title: item.title || '系统通知',
 					content: item.content || '',
 					lastMsg: item.content || '',
-					rawTime: item.time || '',
-					time: this.formatTime(item.time),
+					rawTime: item.createTime || item.sendTime || item.time || '',
+					time: this.formatTime(item.createTime || item.sendTime || item.time),
 					unreadCount: unreadCount,
 					showDot: false,
 					isRead: isRead,
@@ -454,6 +530,14 @@ async markNotificationRead(item) {
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+.list-footer,
+.empty-tip {
+	text-align: center;
+	color: #909399;
+	font-size: 24rpx;
+	padding: 28rpx 0 40rpx;
 }
 
 

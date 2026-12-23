@@ -144,7 +144,7 @@
 
 		<message-pop v-if="messagePopupVisible" role="DOCTOR" :patient-id="activePatientId"
 			:conversation-id="activePatientId" :current-user-id="currentUserId" :show-input="false"
-			@close="closeMessagePopup"></message-pop>
+			:custom-navigation="true" @close="closeMessagePopup"></message-pop>
 
 		<u-popup :show="customDateVisible" mode="center" :round="32" :zIndex="10090"
 			:overlayStyle="{ zIndex: 10080, backgroundColor: 'rgba(15, 23, 42, 0.45)' }" :safeAreaInsetBottom="false"
@@ -183,58 +183,126 @@
 				</view>
 			</view>
 		</u-popup>
-		<u-popup :show="showPopup" mode="center" border-radius="24rpx" width="90%" closeable @close="showPopup = false">
+		<u-popup class="msg-pop" :show="showPopup" mode="bottom" border-radius="24rpx" width="100%" height="80vh"
+			closeable @close="showPopup = false">
 			<view class="msg-popup-wrap">
 				<!-- 标题区域 -->
 				<view class="popup-header">
 					<view class="header-left">
 						<u-icon name="file-text" color="#ff9500" size="40rpx"></u-icon>
 						<view class="header-title">
-							<view class="main-title">客服给医生的关键问题留言</view>
-							<view class="popup-sub-title">{{ patientName }} · PC 端客服沟通同步</view>
+							<view class="main-title">客服留言</view>
+							<view class="popup-sub-title">{{ patientName }} · 客服沟通同步</view>
 						</view>
 					</view>
-					<!-- <u-icon name="close" size="30rpx" @click="showPopup = false"></u-icon> -->
 				</view>
 
-				<!-- 留言列表 -->
+				<!-- 留言列表滚动区 -->
 				<scroll-view scroll-y class="msg-list">
 					<view v-if="doctorMessage && doctorMessage.length > 0">
-						<view class="msg-item" :class="{ 'item-warning': item.priority === 'IMPORTANT' }"
+						<view class="msg-item"
+							:class="{ 'item-focus': item.priority === 'IMPORTANT', 'item-replied': !!item.replyContent }"
 							v-for="(item, idx) in doctorMessage" :key="idx">
-							<view class="item-top">
-								<view class="sender-wrapper">
-									<view class="sender">{{ item.noteBy }}</view>
-									<view class="tag tag-mini" :class="{ 'tag-warn': item.priority === 'IMPORTANT' }">
-										{{ priorityMap[item.priority] || item.priority }}
+							<!-- 顶部：标题 + 标签 + 客服、时间 -->
+							<view class="item-head">
+								<view class="head-left">
+									<view class="item-title">{{ item.question }}</view>
+									<view class="tag-group">
+										<u-tag plain v-if="item.priority === 'IMPORTANT'" text="紧急" size="mini"
+											type="warning" />
+										<u-tag plain v-else-if="item.priority === 'NORMAL'" text="普通" size="mini"
+											type="primary" />
+										<u-tag plain v-if="!item.replied" text="待回复" size="mini" type="error" />
+										<u-tag plain v-else text="已回复" size="mini" type="success" />
 									</view>
 								</view>
-								<view class="time">{{ formatDate(item.noteTime) }}</view>
+								<view class="sender-time">
+									<view class="sender">{{ item.noteBy || '客服' }}</view>
+									<view class="time">{{ formatDate(item.noteTime) }}</view>
+								</view>
 							</view>
-							<view class="item-content">{{ item.question }}</view>
-							<view class="item-bottom">
 
+							<!-- 问题详情 -->
+							<view class="item-question">{{ item.questionDetail }}</view>
+							<view class="yellow-wrapper">
+								<view class="yellow-label">客服补充说明</view>
+								<view class="yellow-value">{{ item.supplementaryNote || '暂无补充' }}</view>
 
-								<view class="note-btn" @click="handleMarkReply(item)">
-									标记已回复
+							</view>
+
+							<!-- 关联用户情况 折叠面板 -->
+							<view class="collapse-wrap">
+								<view class="collapse-title" @click="toggleCollapse(idx)">
+									<u-icon :name="collapseMap[idx] ? 'arrow-up' : 'arrow-down'" size="28rpx"></u-icon>
+									关联用户情况
+								</view>
+								<view v-if="collapseMap[idx]" class="collapse-content">
+									<view class="row-item" v-if="item.patientContext && item.patientContext.disease">
+										<text class="label">疾病：</text>{{ item.patientContext.disease }}
+									</view>
+									<view class="row-item"
+										v-if="item.patientContext && item.patientContext.surgeryType">
+										<text class="label">手术类型：</text>{{ item.patientContext.surgeryType }}
+									</view>
+									<view class="row-item" v-if="item.patientContext && item.patientContext.symptoms">
+										<text class="label">主要症状：</text>{{ item.patientContext.symptoms }}
+									</view>
+									<view class="row-item"
+										v-if="item.patientContext && item.patientContext.recentCommunicationSummary">
+										<text class="label">最近沟通摘要：</text>{{
+											item.patientContext.recentCommunicationSummary }}
+									</view>
+
+								</view>
+							</view>
+
+							<!-- 附件（示例：attachments 数组，name + url） -->
+							<view v-if="item.attachments && item.attachments.length" class="attach-wrap">
+								<view class="file-item" v-for="(file, fIdx) in item.attachments" :key="fIdx"
+									@click="previewFile(file)">
+									<u-icon name="file" size="28rpx" color="#2979ff"></u-icon>
+									<text class="file-name">{{ file.name }}</text>
+								</view>
+							</view>
+
+							<!-- 如果已经回复，回显回复内容 -->
+							<view v-if="item.replyContent" class="replied-block">
+								<view class="replied-label">已回复建议</view>
+								<view class="replied-text">{{ item.replyContent }}</view>
+							</view>
+
+							<!-- 回复输入框 + 提交按钮：未回复才展示 -->
+							<view v-if="!item.replyContent" class="reply-area">
+								<textarea class="reply-input" :placeholder="'输入给客服的回复建议，提交后同步到 PC 客服端...'"
+									v-model="item.localReply" />
+								<view class="submit-row">
+									<text class="tip-small">回复后将同步到 PC 客服端</text>
+									<view>
+										<u-button size="small" type="primary"
+											:disabled="!item.localReply || !item.localReply.trim()"
+											@click="handleSubmitReply(item, idx)">
+											提交回复
+										</u-button>
+									</view>
 								</view>
 							</view>
 						</view>
 					</view>
+
 					<!-- 空状态 -->
 					<view v-else class="empty-wrap">
 						<u-icon name="chat" color="#ccc" size="80rpx"></u-icon>
-						<view class="empty-text">暂无医生留言</view>
+						<view class="empty-text">暂无客服留言</view>
 					</view>
-
 				</scroll-view>
 
-				<!-- 底部提示 + 知道了按钮 -->
+				<!-- 底部提示 + 关闭按钮 -->
 				<view class="popup-footer">
 					<view class="tip-text">留言仅用于医生团队内部处理，不影响群聊公开记录</view>
-					<view class="button-blue" @click="showPopup = false">
-						知道了
-					</view>
+
+					<!-- <view>
+						<u-button type="primary"  size="small"  @click="showPopup = false">关闭</u-button>
+					</view> -->
 				</view>
 			</view>
 		</u-popup>
@@ -254,7 +322,8 @@ import {
 	putDoctorNotesByIdReadApi,
 	getAuthMeApi,
 	getDoctorPatientsByIdArchiveApi,
-	getMeScalesPsqiSubmissionsApi
+	getMeScalesPsqiSubmissionsApi,
+	putDoctorNotesByIdApi
 } from '@/api/frontApikit.js'
 
 export default {
@@ -269,6 +338,7 @@ export default {
 			doctorDictId: '',
 			patientName: "",
 			showPopup: false,
+			collapseMap: {},
 			doctorMessage: [],
 			userInfo: {},
 			keyword: '',
@@ -321,71 +391,71 @@ export default {
 	},
 	computed: {
 		// 这里改成接收 item 入参！不要直接依赖 this.item
-	statusCard() {
-  return (item) => {
-    const archive = item.archive || {}
-    const w = archive.weight || {}
-    const bgp = archive.bloodGlucosePressure || {}
-    const bpLatest = bgp.bloodPressure ? bgp.bloodPressure.latest : null
-    const gluLatest = bgp.glucose ? bgp.glucose.latest : null
-    const sleepInfo = item.sleepInfo
+		statusCard() {
+			return (item) => {
+				const archive = item.archive || {}
+				const w = archive.weight || {}
+				const bgp = archive.bloodGlucosePressure || {}
+				const bpLatest = bgp.bloodPressure ? bgp.bloodPressure.latest : null
+				const gluLatest = bgp.glucose ? bgp.glucose.latest : null
+				const sleepInfo = item.sleepInfo
 
-    let weightVal = '--'
-    let weightTime = ''
-    if (w.latest && w.latest.weightKg != null) {
-      weightVal = w.latest.weightKg
-      weightTime = w.latest.date
-    }
+				let weightVal = '--'
+				let weightTime = ''
+				if (w.latest && w.latest.weightKg != null) {
+					weightVal = w.latest.weightKg
+					weightTime = w.latest.date
+				}
 
-    let bpVal = '--/-- mmHg'
-    let bpTime = ''
-    if (bpLatest && bpLatest.sbp != null && bpLatest.dbp != null) {
-      bpVal = bpLatest.sbp + '/' + bpLatest.dbp + ' mmHg'
-      bpTime = bpLatest.date
-    }
+				let bpVal = '--/-- mmHg'
+				let bpTime = ''
+				if (bpLatest && bpLatest.sbp != null && bpLatest.dbp != null) {
+					bpVal = bpLatest.sbp + '/' + bpLatest.dbp + ' mmHg'
+					bpTime = bpLatest.date
+				}
 
-    let glucoseVal = '--'
-    let gluTime = ''
-    if (gluLatest && gluLatest.value != null && gluLatest.value !== '') {
-      glucoseVal = gluLatest.value
-      gluTime = gluLatest.date
-    }
+				let glucoseVal = '--'
+				let gluTime = ''
+				if (gluLatest && gluLatest.value != null && gluLatest.value !== '') {
+					glucoseVal = gluLatest.value
+					gluTime = gluLatest.date
+				}
 
-    let sleepVal = '--'
-    let sleepTime = ''
-    if (sleepInfo && sleepInfo.actualSleepHours != null) {
-      sleepVal = sleepInfo.actualSleepHours
-      sleepTime = this.formatDate(sleepInfo.createTime)
-    }
+				let sleepVal = '--'
+				let sleepTime = ''
+				if (sleepInfo && sleepInfo.actualSleepHours != null) {
+					sleepVal = sleepInfo.actualSleepHours
+					sleepTime = this.formatDate(sleepInfo.createTime)
+				}
 
-    // 收集全部有效原始时间字符串
-    const rawTimes = [weightTime, bpTime, gluTime, sleepTime].filter(Boolean)
+				// 收集全部有效原始时间字符串
+				const rawTimes = [weightTime, bpTime, gluTime, sleepTime].filter(Boolean)
 
-    let cardTime = '暂无时间'
-    if (rawTimes.length) {
-      // 按时间戳比较，取最大
-      const latestRaw = rawTimes.reduce((a, b) => {
-        return new Date(a) > new Date(b) ? a : b
-      })
-      // 如果 latestRaw 还没经过 formatDate，在这里格式化；
-      // 注意：sleepTime 已经 format 过，其余三个要看你的 w.latest.date / bpLatest.date 是原始时间串还是已格式化
-      // 下面逻辑：如果是未格式化的原始时间，才格式化；已经格式化（sleep）直接用
-      if (latestRaw === sleepTime) {
-        cardTime = sleepTime
-      } else {
-        cardTime = this.formatDate(latestRaw)
-      }
-    }
+				let cardTime = '暂无时间'
+				if (rawTimes.length) {
+					// 按时间戳比较，取最大
+					const latestRaw = rawTimes.reduce((a, b) => {
+						return new Date(a) > new Date(b) ? a : b
+					})
+					// 如果 latestRaw 还没经过 formatDate，在这里格式化；
+					// 注意：sleepTime 已经 format 过，其余三个要看你的 w.latest.date / bpLatest.date 是原始时间串还是已格式化
+					// 下面逻辑：如果是未格式化的原始时间，才格式化；已经格式化（sleep）直接用
+					if (latestRaw === sleepTime) {
+						cardTime = sleepTime
+					} else {
+						cardTime = this.formatDate(latestRaw)
+					}
+				}
 
-    return {
-      weight: weightVal,
-      bp: bpVal,
-      glucose: glucoseVal,
-      sleep: sleepVal,
-      cardTime
-    }
-  }
-},
+				return {
+					weight: weightVal,
+					bp: bpVal,
+					glucose: glucoseVal,
+					sleep: sleepVal,
+					cardTime
+				}
+			}
+		},
 
 		priorityMap() {
 			return {
@@ -423,17 +493,52 @@ export default {
 		this.clearSearchTimer()
 	},
 	methods: {
+		formatDate(val) {
+			if (!val) return ''
+			// 按你项目已有日期格式化工具替换
+			return new Date(val).toLocaleString()
+		},
+		toggleCollapse(idx) {
+			this.$set(this.collapseMap, idx, !this.collapseMap[idx])
+		},
+		previewFile(file) {
+			// 预览图片 / 打开文件逻辑，自行实现
+			uni.downloadFile({
+				url: file.url,
+				success(res) {
+					uni.openDocument({ filePath: res.tempFilePath })
+				}
+			})
+		},
+		async handleSubmitReply(item, idx) {
+			const content = (item.localReply || '').trim()
+			if (!content) {
+				uni.showToast({ title: '请输入回复内容', icon: 'none' })
+				return
+			}
+			try {
+
+				await putDoctorNotesByIdApi({ id: item.id, replyContent: content })
+				
+				uni.showToast({ title: '回复成功' })
+				// 本地更新状态
+				this.showPopup =false
+			} catch (err) {
+				uni.showToast({ title: '提交失败', icon: 'none' })
+				console.error(err)
+			}
+		},
 		formatTime(dateStr) {
-  if (!dateStr) return ''
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return ''
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const h = String(d.getHours()).padStart(2, '0')
-  const min = String(d.getMinutes()).padStart(2, '0')
-  return `${y}-${m}-${day} ${h}:${min}`
-},
+			if (!dateStr) return ''
+			const d = new Date(dateStr)
+			if (isNaN(d.getTime())) return ''
+			const y = d.getFullYear()
+			const m = String(d.getMonth() + 1).padStart(2, '0')
+			const day = String(d.getDate()).padStart(2, '0')
+			const h = String(d.getHours()).padStart(2, '0')
+			const min = String(d.getMinutes()).padStart(2, '0')
+			return `${y}-${m}-${day} ${h}:${min}`
+		},
 		async bootstrap() {
 			try {
 				await Promise.allSettled([
@@ -1330,14 +1435,17 @@ export default {
 	flex: 1;
 }
 
+.msg-pop ::v-deep .u-popup__content {
+	border-radius: 30rpx 30rpx 0 0 !important;
+}
+
 .msg-popup-wrap {
 	background: #fff;
-	border-radius: 24rpx;
+	/* border-radius: 24rpx; */
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
-	max-height: 80vh;
-	width: 90vw;
+	border-radius: 30rpx 30rpx 0 0;
 }
 
 .popup-header {
@@ -1367,13 +1475,7 @@ export default {
 	text-align: left;
 }
 
-.msg-list {
 
-	padding: 0 30rpx;
-	width: calc(100% - 60rpx);
-	flex: 1;
-	max-height: 50vh;
-}
 
 .msg-item {
 	background-color: #f8f8f8;
@@ -1430,13 +1532,17 @@ export default {
 }
 
 .popup-footer {
-	padding: 24rpx 32rpx 32rpx;
+	padding: 20rpx 30rpx;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
 }
 
-.tip-text {
+.popup-footer .tip-text {
 	font-size: 24rpx;
 	color: #888;
 	margin-bottom: 24rpx;
+	text-align: left
 }
 
 .note-btn {
@@ -1490,7 +1596,7 @@ export default {
 
 .time {
 	font-size: 22rpx;
-	color: #0f9d58;
+	/* color: #0f9d58; */
 }
 
 .grid-row {
@@ -1505,13 +1611,13 @@ export default {
 
 .item {
 	flex: 1;
-    background: #fff;
-    border-radius: 5px;
-    padding: 10rpx 20rpx;
-    display: flex;
-    gap: 20rpx;
-    justify-content: flex-start;
-    align-items: center;
+	background: #fff;
+	border-radius: 5px;
+	padding: 10rpx 20rpx;
+	display: flex;
+	gap: 20rpx;
+	justify-content: flex-start;
+	align-items: center;
 }
 
 .label {
@@ -1525,28 +1631,274 @@ export default {
 	font-weight: bold;
 	color: #111;
 }
+
 .page-doctor-index {
-  display: flex;
-  flex-direction: column;
-  /* 备选：如果 100vh 不准，改用 page 占满：height: 100%; 同时 pages 页面禁止默认滚动 */
-  height: 100vh;
-  overflow: hidden;
-  box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	/* 备选：如果 100vh 不准，改用 page 占满：height: 100%; 同时 pages 页面禁止默认滚动 */
+	height: 100vh;
+	overflow: hidden;
+	box-sizing: border-box;
 }
+
 .top-panel {
-  flex-shrink: 0;
+	flex-shrink: 0;
 }
+
 .patient-scroll {
-  flex: 1;
-  height: 0;
- 
-  box-sizing: border-box;
-  height: calc(100vh - 450rpx - var(--status-bar-height));
+	flex: 1;
+	height: 0;
+
+	box-sizing: border-box;
+	height: calc(100vh - 450rpx - var(--status-bar-height));
 }
+
 /* my-tabbar {
   flex-shrink: 0;
 } */
 
 
+.popup-header {
+	padding: 32rpx 32rpx 16rpx;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
 
+.header-left {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.main-title {
+	font-size: 32rpx;
+	font-weight: 500;
+	color: #222;
+}
+
+.popup-sub-title {
+	font-size: 24rpx;
+	color: #888;
+	margin-top: 4rpx;
+}
+
+.msg-list {
+	flex: 1;
+
+	box-sizing: border-box;
+	padding: 0 30rpx;
+	/* width: calc(100% - 60rpx); */
+	flex: 1;
+	max-height: 70vh;
+}
+
+.msg-item {
+	border: 1rpx solid #eee;
+	border-radius: 16rpx;
+	padding: 28rpx;
+	margin-bottom: 24rpx;
+	background: #fff;
+}
+
+.item-focus {
+	border-color: #ffb84d;
+	background-color: #fffbf0;
+}
+
+.item-replied {
+	background-color: #f7f7f7;
+}
+
+.item-head {
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+	margin-bottom: 16rpx;
+}
+
+.head-left {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+}
+
+.item-title {
+	font-size: 28rpx;
+	font-weight: 500;
+	color: #222;
+	flex: 1;
+	padding-right: 16rpx;
+}
+
+.tag-group {
+	display: flex;
+	gap: 8rpx;
+	flex-shrink: 0;
+}
+
+.sender-time {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	font-size: 24rpx;
+	color: #888;
+}
+
+.item-question {
+	font-size: 28rpx;
+	color: #333;
+	line-height: 1.6;
+	margin-bottom: 16rpx;
+}
+
+.supplement-block {
+	background-color: #fff9e6;
+	border-radius: 12rpx;
+	padding: 20rpx;
+	margin-bottom: 16rpx;
+}
+
+.supplement-label {
+	color: #b45309;
+	font-weight: 500;
+	font-size: 26rpx;
+	margin-bottom: 8rpx;
+}
+
+.supplement-text {
+	font-size: 28rpx;
+	color: #555;
+}
+
+.collapse-wrap {
+	margin: 16rpx 0;
+	background: #f8f9fa;
+	border-radius: 10rpx;
+	padding: 20rpx;
+}
+
+.collapse-title {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	font-size: 26rpx;
+	color: #444;
+}
+
+.collapse-content {
+	/* margin-top: 12rpx; */
+	padding: 16rpx;
+
+}
+
+.row-item {
+	font-size: 26rpx;
+	color: #444;
+	line-height: 1.6;
+	margin-bottom: 8rpx;
+}
+
+.row-item .label {
+	color: #777;
+}
+
+.attach-wrap {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12rpx;
+	margin-bottom: 16rpx;
+}
+
+.file-item {
+	display: flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 8rpx 12rpx;
+	background: #edf4ff;
+	border-radius: 8rpx;
+}
+
+.file-name {
+	font-size: 26rpx;
+	color: #2979ff;
+}
+
+.replied-block {
+	background: #f0fdf4;
+	border-radius: 12rpx;
+	padding: 20rpx;
+	margin-bottom: 16rpx;
+}
+
+.replied-label {
+	color: #166534;
+	font-weight: 500;
+	font-size: 26rpx;
+	margin-bottom: 8rpx;
+}
+
+.replied-text {
+	font-size: 28rpx;
+	color: #333;
+}
+
+.reply-area {
+	margin-top: 8rpx;
+}
+
+.reply-input {
+	width: 100%;
+	min-height: 160rpx;
+	border: 1rpx solid #ddd;
+	border-radius: 12rpx;
+	padding: 20rpx;
+	font-size: 28rpx;
+	box-sizing: border-box;
+}
+
+.submit-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-top: 20rpx;
+	gap: 16rpx;
+}
+
+.tip-small {
+	flex: 1;
+	font-size: 24rpx;
+	color: #777;
+	word-break: break-all;
+}
+
+.empty-wrap {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 80rpx 0;
+}
+
+.empty-text {
+	font-size: 28rpx;
+	color: #aaa;
+	margin-top: 16rpx;
+}
+
+
+
+.yellow-wrapper {
+	color: #97471e;
+	background: #fffdf3;
+	padding: 20rpx;
+	font-size: 24rpx;
+	border-radius: 20rpx;
+	border: 1px solid #f5eab3;
+
+}
+
+.yellow-wrapper .yellow-label {
+	font-weight: bold;
+	margin-bottom: 10rpx;
+}
 </style>

@@ -1,5 +1,6 @@
 <template>
-	<page-meta :root-font-size="fontsize + 'px'"></page-meta>
+	<page-meta :root-font-size="fontsize + 'px'"
+		:page-style="showEditPopup ? 'overflow: hidden;' : 'overflow: visible;'"></page-meta>
 	<view class="page-content page-home	">
 		<view class="radius-15 card-top bg-white card-border card-border-gray  u-flex space-between"
 			@click="routeTo('profile')">
@@ -63,7 +64,7 @@
 				<view class="time-text">{{ recheckTime }}</view>
 				<view class="tip">请提前准备复查资料，按时到院</view>
 			</view>
-			<view class="edit-btn" @click="showEditPopup = true">
+			<view class="edit-btn" @click="openEditPopup">
 				<text>编辑</text>
 				<!-- <u-icon name="arrow-right" size="14" color="#d48520"></u-icon> -->
 			</view>
@@ -104,7 +105,7 @@
 								{{ nutrition && nutrition.todayProtein }}
 							</view>
 							<view class="card-desc">
-								{{ nutrition && nutrition.latestRecord.recordedAt != null ?
+								{{ nutrition && nutrition.latestRecord && nutrition.latestRecord.recordedAt != null ?
 									formatDateTime(nutrition.latestRecord.recordedAt) : '-' }}
 							</view>
 						</view>
@@ -114,7 +115,8 @@
 							</view>
 							<view class="chart-wrap">
 								<qiun-data-charts v-if="calorieBarChartData.categories.length > 0" type="column"
-									:canvas2d="false" :chart-data="calorieBarChartData"
+									v-show="!showEditPopup" :canvas2d="true" :reshow="!showEditPopup"
+									:chart-data="calorieBarChartData"
 									:opts="getBarChartOpts(null, ['#36b37e'], calorieBarChartData.categories.length)" />
 								<view v-else class="chart-empty">
 									<u-icon name="file-text" size="60rpx" color="#c8c9cc"></u-icon>
@@ -150,7 +152,7 @@
 						<view class="card-desc u-flex flex-between">
 							<view></view>
 							<view class="card-desc">
-								{{ monitor && monitor.weight.recordedAt != null ?
+								{{ monitor && monitor.weight && monitor.weight.recordedAt != null ?
 									formatDateTime(monitor.weight.recordedAt) : '-' }}
 							</view>
 						</view>
@@ -160,7 +162,8 @@
 							</view>
 							<view class="chart-wrap">
 								<qiun-data-charts v-if="weightBarChartData.categories.length > 0" type="column"
-									:canvas2d="false" :chart-data="weightBarChartData"
+									v-show="!showEditPopup" :canvas2d="true" :reshow="!showEditPopup"
+									:chart-data="weightBarChartData"
 									:opts="getBarChartOpts(null, ['#f6339a'], weightBarChartData.categories.length)" />
 								<view v-else class="chart-empty">
 									<u-icon name="file-text" size="60rpx" color="#c8c9cc"></u-icon>
@@ -190,7 +193,7 @@
 								mmHg
 							</view>
 							<view class="card-desc">
-								{{ monitor && monitor.bloodPressure.recordedAt != null ?
+								{{ monitor && monitor.bloodPressure && monitor.bloodPressure.recordedAt != null ?
 									formatDateTime(monitor.bloodPressure.recordedAt) : '-' }}
 							</view>
 						</view>
@@ -200,7 +203,8 @@
 							</view>
 							<view class="chart-wrap">
 								<qiun-data-charts v-if="sbpBarChartData.categories.length > 0" type="column"
-									:canvas2d="false" :chart-data="sbpBarChartData"
+									v-show="!showEditPopup" :canvas2d="true" :reshow="!showEditPopup"
+									:chart-data="sbpBarChartData"
 									:opts="getBarChartOpts(null, ['#409eff'], sbpBarChartData.categories.length)" />
 								<view v-else class="chart-empty">
 									<u-icon name="file-text" size="60rpx" color="#c8c9cc"></u-icon>
@@ -227,7 +231,7 @@
 								{{ monitor && monitor.bloodGlucose && monitor.bloodGlucose.unit || '' }}
 							</view>
 							<view class="card-desc">
-								{{ monitor && monitor.bloodGlucose.recordedAt != null ?
+								{{ monitor && monitor.bloodGlucose && monitor.bloodGlucose.recordedAt != null ?
 									formatDateTime(monitor.bloodGlucose.recordedAt) : '-' }}
 							</view>
 						</view>
@@ -237,7 +241,8 @@
 							</view>
 							<view class="chart-wrap">
 								<qiun-data-charts v-if="gluBarChartData && gluBarChartData.categories.length > 0"
-									type="column" :canvas2d="false" :chart-data="gluBarChartData"
+									type="column" v-show="!showEditPopup" :canvas2d="true" :reshow="!showEditPopup"
+									:chart-data="gluBarChartData"
 									:opts="getBarChartOpts(null, ['#ff9500'], gluBarChartData.categories.length)" />
 								<view v-else class="chart-empty">
 									<u-icon name="file-text" size="60rpx" color="#c8c9cc"></u-icon>
@@ -413,8 +418,8 @@
 						:mode="item.coverUrl ? 'aspectFit' : 'aspectFill'" @error="onImgError($event, item)">
 					</image>
 					<view v-else class=" img-empty">
-						<u-icon name="photo" color="#b8c2d5" size="24"></u-icon>
-						<text>暂无图片</text>
+						<u-icon name="photo" color="#b8c2d5" size="30"></u-icon>
+						<text class="font-info">暂无图片</text>
 					</view>
 				</view>
 
@@ -505,8 +510,9 @@
 				</view>
 			</view>
 		</view>
-		<view class="mask" v-if="showEditPopup" @click="handleClose">
-			<view class="popup" @click.stop>
+		<view class="mask" v-if="showEditPopup" @click="handleClose"
+			@touchmove.stop.prevent="preventPopupScroll">
+			<view class="popup" @click.stop @touchmove.stop.prevent="preventPopupScroll">
 				<view class="popup-header">
 					<view class="title">编辑复查时间</view>
 					<view class="desc">无复查安排时请填写“无”</view>
@@ -834,9 +840,14 @@ export default {
 			this.dateVal = ''
 			this.periodIndex = 0
 		},
+		openEditPopup() {
+			this.parseRecheckTime()
+			this.showEditPopup = true
+		},
 		handleClose() {
 			this.showEditPopup = false
 		},
+		preventPopupScroll() {},
 		async handleSave() {
 			let result = '无'
 			if (this.dateVal) {
@@ -1302,7 +1313,7 @@ export default {
 	gap: 10rpx;
 	font-size: 24rpx;
 	color: #666;
-	border: 2px solid #e5e7eb;
+	/* border: 2px solid #e5e7eb; */
 	margin:20rpx 0;
 	border-radius: 10rpx;
 	padding: 10rpx;
@@ -2072,14 +2083,14 @@ export default {
 }
 
 .label {
-	font-size: 30rpx;
+	font-size: 28rpx;
 	color: #b45b10;
 	font-weight: 500;
 	margin-bottom: 12rpx;
 }
 
 .time-text {
-	font-size: 30rpx;
+	font-size: 26rpx;
 	font-weight: bold;
 	color: #222;
 	margin-bottom: 12rpx;
@@ -2103,7 +2114,7 @@ export default {
 }
 
 .edit-btn text {
-	margin-right: 8rpx;
+	/* margin-right: 8rpx; */
 }
 
 .mask {
@@ -2111,13 +2122,13 @@ export default {
 	top: 0;
 	left: 0;
 	right: 0;
-	bottom: 50px;
+	bottom: 0;
 	background-color: rgba(0, 0, 0, 0.5);
-	z-index: 999;
+	z-index: 10080;
 }
 
 .popup {
-	position: absolute;
+	position: fixed;
 	bottom: 0;
 	left: 0;
 	right: 0;
@@ -2126,8 +2137,9 @@ export default {
 	border-radius: 32rpx 32rpx 0 0;
 	overflow: hidden;
 	padding: 40rpx 32rpx;
+	padding-bottom: calc(28rpx + env(safe-area-inset-bottom));
 	box-sizing: border-box;
-	z-index: 9999;
+	z-index: 10081;
 	animation: slideUp 0.25s ease;
 }
 

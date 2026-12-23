@@ -59,6 +59,7 @@
       }
     ]
   },
+  "lazyCodeLoading": "requiredComponents",
   "permission": {
     "scope.userLocation": {
       "desc": "用于陪诊定位打卡以及获取位置用于导航"

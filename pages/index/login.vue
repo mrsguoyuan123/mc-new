@@ -88,7 +88,7 @@ import { getagreementsList, postAuthSmsCodeApi, postAuthSmsLoginApi, postAuthLog
 export default {
     data() {
         return {
-            stage: 'oneKey', loginMode: 'sms', phone: '', code: '', username: 'admin', password: '1', agreed: false, showAgreement: false, pendingAction: '', codeCountDown: 0, timer: null, loginLoading: false, smsSending: false, agreementList: [],
+            stage: 'oneKey', loginMode: 'sms', phone: '', code: '', username: '', password: '', agreed: false, showAgreement: false, pendingAction: '', codeCountDown: 0, timer: null, loginLoading: false, smsSending: false, agreementList: [],
             currentAgreement: null
         }
     },

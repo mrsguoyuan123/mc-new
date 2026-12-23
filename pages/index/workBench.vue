@@ -196,18 +196,18 @@
 					</view>
 					<view class="desc-line">
 						<text class="desc">
-							<span :class="getTextClass(item.surgeryType)">{{ getSafeText(item.surgeryType) }}</span>
+							<text :class="getTextClass(item.surgeryType)">{{ getSafeText(item.surgeryType) }}</text>
 							<text v-if="item.surgeryType && item.hospitalName"> | </text>
-							<span :class="getTextClass(item.hospitalName)">{{ getSafeText(item.hospitalName) }}</span>
+							<text :class="getTextClass(item.hospitalName)">{{ getSafeText(item.hospitalName) }}</text>
 						</text>
 					</view>
 					<view class="sub-desc">
 						<text>
 							主刀:
-							<span :class="getTextClass(item.surgeon)">{{ getSafeText(item.surgeon) }}</span>
+							<text :class="getTextClass(item.surgeon)">{{ getSafeText(item.surgeon) }}</text>
 							<text v-if="item.surgeon && item.surgeryRegion"> | </text>
 							地区:
-							<span :class="getTextClass(item.surgeryRegion)">{{ getSafeText(item.surgeryRegion) }}</span>
+							<text :class="getTextClass(item.surgeryRegion)">{{ getSafeText(item.surgeryRegion) }}</text>
 						</text>
 					</view>
 				</view>
@@ -531,7 +531,13 @@
 				</view>
 			</view>
 		</view>
-		<view class="empty-tip" v-if="filterList.length === 0">暂无匹配患者</view>
+		<view class="empty-tip" v-if="listLoading && list.length === 0">患者列表加载中...</view>
+		<view class="empty-tip" v-else-if="filterList.length === 0">暂无匹配患者</view>
+		<view class="list-footer" v-if="list.length > 0">
+			<text v-if="listLoading">加载中...</text>
+			<text v-else-if="listFinished">没有更多了</text>
+			<text v-else @click="loadMore">上拉或点击加载更多</text>
+		</view>
 		<view v-if="showCallLoading" class="call-loading-mask">
 			<view class="call-loading-content">
 				<view class="ping-ring"></view>
@@ -620,6 +626,10 @@ export default {
 			],
 			// 患者列表
 			list: [],
+			listPage: 1,
+			listPageSize: 20,
+			listLoading: false,
+			listFinished: false,
 			// 健康管理群弹框（客服）
 			messagePopupVisible: false,
 			activePatientId: '',
@@ -703,6 +713,16 @@ export default {
 		this.getCsStats()
 		this.getRiskAlerts()
 		this.getrecheckReminders()
+	},
+	async onPullDownRefresh() {
+		try {
+			await this.getList(true)
+		} finally {
+			uni.stopPullDownRefresh()
+		}
+	},
+	onReachBottom() {
+		this.loadMore()
 	},
 
 	methods: {
@@ -851,20 +871,36 @@ export default {
 				console.log('getList报错：', e)
 			}
 		},
-		async getList() {
-
+		async getList(reset = true) {
+			if (this.listLoading || (!reset && this.listFinished)) return false;
+			const nextPage = reset ? 1 : this.listPage + 1;
+			this.listLoading = true;
 			try {
 				const listData = await getCsPatientsApi({
-					page: 1,
-					pageSize: 20
+					page: nextPage,
+					pageSize: this.listPageSize
 				})
 				console.log('列表返回：', listData)
 
-				this.list = listData.list;
-				this.total = listData.total
+				const rows = Array.isArray(listData?.list) ? listData.list : [];
+				const total = Number(listData?.total);
+				this.list = reset ? rows : this.list.concat(rows);
+				this.listPage = nextPage;
+				if (Number.isFinite(total)) this.total = total;
+				else if (reset) this.total = rows.length;
+				this.listFinished = rows.length < this.listPageSize ||
+					(Number.isFinite(total) && this.list.length >= total);
+				return true;
 			} catch (e) {
 				console.log('getList报错：', e)
+				return false;
+			} finally {
+				this.listLoading = false;
 			}
+		},
+		loadMore() {
+			if (this.listLoading || this.listFinished) return;
+			this.getList(false);
 		},
 		// async getConversationsStats() {
 		// 	try {
@@ -1208,6 +1244,13 @@ export default {
 	color: #999;
 	padding: 60rpx 0;
 	font-size: 28rpx;
+}
+
+.list-footer {
+	text-align: center;
+	color: #909399;
+	padding: 28rpx 0 40rpx;
+	font-size: 24rpx;
 }
 
 .call-loading-mask {

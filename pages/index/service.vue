@@ -19,7 +19,7 @@
 			<u-icon name="order" color="#c0c4cc" size="72rpx"></u-icon>
 			<text class="state-title">{{ pageError || '暂无可执行的陪诊服务' }}</text>
 			<text class="state-desc">请在陪诊首页确认订单状态后重试</text>
-			<button class="state-btn" @click="retryLoad">刷新重试</button>
+			<button  class="state-btn" @click="retryLoad">刷新重试</button>
 		</view>
 
 		<template v-else>
@@ -41,7 +41,7 @@
 			<view v-if="canService" class="patient-card card-border-gray">
 				<view class="card-header">
 					<view class="avatar">
-						<u-icon name="account" color="#9c27b0" size="60rpx"></u-icon>
+						<u-icon name="account" color="#2563ff" size="60rpx"></u-icon>
 					</view>
 					<view class="header-info">
 						<view class="row-name">
@@ -95,7 +95,7 @@
 										<u-icon name="checkmark-circle" color="#27ae60" size="34rpx"></u-icon>
 										<text class="done-text font-bold text-center">定位打卡已完成</text>
 									</view>
-									<button v-else class="purple-btn radius-15" @click="locationCheck">
+									<button  v-else class="radius-15" @click="locationCheck">
 										<u-icon name="map" size="36rpx" color="#fff"></u-icon>
 										<text>定位打卡</text>
 									</button>
@@ -106,7 +106,7 @@
 										<u-icon name="checkmark-circle" color="#27ae60" size="34rpx"></u-icon>
 										<text class="done-text font-bold text-center">拍照打卡已完成</text>
 									</view>
-									<button v-else class="purple-btn  radius-15" @click="photoCheck">
+									<button  v-else class=" radius-15" @click="photoCheck">
 										<u-icon name="camera" size="36rpx" color="#fff"></u-icon>
 										<text>{{ checkinData.photos.length ? '继续拍照' : '拍照打卡' }}</text>
 									</button>
@@ -118,7 +118,7 @@
 									</view>
 								</scroll-view>
 
-								<button v-if="task1AllDone" class=" purple-btn  radius-15 margin-top-10"
+								<button  v-if="task1AllDone" class="  radius-15 margin-top-10"
 									:disabled="actionLoading" @click="goTask2">提交到院签到</button>
 							</view>
 
@@ -137,14 +137,14 @@
 							<view v-if="currentTask === 2 && !task2Done && orderStatus === 'IN_SERVICE'"
 								class="task-form">
 								<view class="form-label">当前进展描述</view>
-								<textarea class="textarea" v-model="submitForm.progressDesc" placeholder=""></textarea>
+								<textarea class="textarea" v-model="submitForm.progressDesc" placeholder="请填写当前进展描述"></textarea>
 								<view class="form-label">异常反馈</view>
 
 								<picker mode="selector" :value="submitForm.abnormalIdx" :range="abnormalList"
 									@change="onAbnormalChange">
 									<view class="picker-box">{{ abnormalList[submitForm.abnormalIdx] }}</view>
 								</picker>
-								<button :disabled="!btnDisabled1" class="purple-btn  radius-15 margin-top-10"
+								<button :disabled="btnDisabled1" class="radius-15 margin-top-10"
 									:loading="actionLoading" @click="submitTask2">下一步</button>
 							</view>
 						</view>
@@ -175,7 +175,7 @@
 										@click="submitForm.serviceResult = 0">
 										未达成</view>
 								</view>
-								<button :disabled="!btnDisabled2" class="submit-btn  radius-15 margin-top-10"
+								<button  :disabled="btnDisabled2" class="submit-btn  radius-15 margin-top-10"
 									:loading="actionLoading" @click="submitAllRecord">提交陪诊记录</button>
 							</view>
 						</view>
@@ -198,7 +198,8 @@ import {
 	postEscortOrdersByIdCheckinApi,
 	postEscortOrdersByIdServiceRecordApi,
 	postFilesUploadApi,
-	getAmapGeocode
+	getAmapGeocode,
+	getAmapRegeo
 } from "@/api/frontApikit.js";
 // import { AMapWX } from "@/static/amap‑wx.130.js"
 
@@ -463,9 +464,7 @@ export default {
 		},
 		// 手动刷新页面
 		retryLoad() {
-			this.initServicePage({
-				id: this.currentOrderId,
-				orderStatus: this.orderStatus
+			return this.initServicePage({
 			});
 		},
 		// 导航
@@ -502,106 +501,105 @@ export default {
 				uni.hideLoading();
 			}
 		},
-		// 定位打卡：优先 gcj02 定位，失败自动降级使用模拟固定坐标
+		// 定位打卡：获取设备坐标，逆地理失败时使用订单地址
 		async locationCheck() {
 			if (this.actionLoading || this.hasCheckin) return;
 			this.actionLoading = true;
 			uni.showLoading({ title: '定位中...', mask: true });
 			try {
-				// 1. 先检查定位授权
-				const settingRes = await uni.getSetting();
-				const auth = settingRes.authSetting;
-
-				// 定位权限被永久拒绝，直接引导打开小程序设置
-				if (auth['scope.userLocation'] === false) {
-					uni.hideLoading();
-					uni.showModal({
-						title: '位置权限未开启',
-						content: '需要位置权限才能打卡，请前往设置开启位置信息',
-						confirmText: '去设置',
-						success: (modal) => {
-							if (modal.confirm) {
-								uni.openSetting();
-							}
-						}
-					});
-					return;
-				}
-
-				// 2. 获取定位
 				const location = await this.getCurrentLocation();
-				if (!location || !location.latitude || !location.longitude) {
-					throw new Error('定位坐标为空');
+				const latitude = Number(location && location.latitude);
+				const longitude = Number(location && location.longitude);
+				if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+					latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+					throw new Error('定位坐标为空或无效');
 				}
 
-				// 已有地址直接走，没有地址才调用高德逆编码
-				if (!location.address) {
-					const lngLat = `${Number(location.longitude)},${Number(location.latitude)}`;
-					console.log(lngLat);
-					const regeoRes = await this.getAmapRegeo(lngLat);
-					if (regeoRes.code === 0 && regeoRes.data?.regeocode?.formatted_address) {
-						location.address = regeoRes.data.regeocode.formatted_address;
-					} else {
-						location.address = '';
+				let address = location.address || '';
+				if (!address) {
+					try {
+						const regeoRes = await getAmapRegeo({
+							location: `${longitude},${latitude}`,
+							extensions: 'base'
+						});
+						address = regeoRes?.regeocode?.formatted_address ||
+							regeoRes?.data?.regeocode?.formatted_address || '';
+					} catch (error) {
+						console.warn('逆地理编码失败，使用订单地址', error);
 					}
 				}
 
-				this.applyLocation(location, false);
+				this.applyLocation({ latitude, longitude, address });
+				uni.hideLoading();
 				uni.showToast({ title: '定位成功', icon: 'success' });
 			} catch (error) {
-				const message = String((error && error.errMsg) || (error && error.message) || '');
-				console.error('定位异常：', message);
-
+				console.error('定位异常：', error);
 				uni.hideLoading();
-				if (/cancel/i.test(message)) {
-					uni.showToast({ title: '已取消定位', icon: 'none' });
-				} else if (/auth deny|permission/i.test(message)) {
-					uni.showModal({
-						title: '位置权限未开启',
-						content: '需要位置权限才能打卡，请前往设置开启位置信息',
-						confirmText: '去设置',
-						success: (modal) => {
-							if (modal.confirm) uni.openSetting();
-						}
-					});
-				} else if (/timeout|time out/i.test(message)) {
-					uni.showToast({ title: '定位超时，请到开阔位置重试', icon: 'none', duration: 2200 });
-				} else if (/signal/i.test(message)) {
-					uni.showToast({ title: '定位信号弱，请到开阔位置重试', icon: 'none', duration: 2200 });
-				} else {
-					uni.showToast({ title: '定位获取失败，请检查定位权限和GPS', icon: 'none', duration: 2200 });
-				}
+				this.handleLocationError(error);
 			} finally {
 				this.actionLoading = false;
 			}
 		},
+		// 区分授权、隐私声明、GPS 和超时错误，避免统一误报
+		handleLocationError(error) {
+			const message = String((error && error.errMsg) || (error && error.message) || '');
+			const lowerMessage = message.toLowerCase();
+			if (/cancel/i.test(message)) return;
 
-		applyLocation(location, isMock) {
+			if (/privacy|隐私/.test(lowerMessage)) {
+				uni.showModal({
+					title: '无法获取位置',
+					content: '请先同意小程序隐私保护指引，并确认后台已声明位置信息接口',
+					showCancel: false
+				});
+				return;
+			}
+
+			if (/auth deny|auth denied|authorize|permission|denied|scope unauthorized/.test(lowerMessage)) {
+				uni.showModal({
+					title: '位置权限未开启',
+					content: '需要位置权限才能打卡，请前往设置开启位置信息，并检查手机定位开关',
+					confirmText: '去设置',
+					success: modal => {
+						if (modal.confirm) uni.openSetting();
+					}
+				});
+				return;
+			}
+
+			if (/timeout|time out/.test(lowerMessage)) {
+				uni.showToast({ title: '定位超时，请到开阔位置重试', icon: 'none', duration: 2200 });
+				return;
+			}
+
+			if (/signal|gps|location switch|services disabled|定位未开启/.test(lowerMessage)) {
+				uni.showModal({
+					title: '无法获取位置',
+					content: '请开启手机 GPS/定位服务，并移动到开阔位置后重试',
+					showCancel: false
+				});
+				return;
+			}
+
+			if (/requiredprivateinfos|required private infos|not declared|permission denied/.test(lowerMessage)) {
+				uni.showModal({
+					title: '定位功能未配置',
+					content: '小程序位置接口声明不完整，请检查隐私保护指引和 getLocation 接口配置',
+					showCancel: false
+				});
+				return;
+			}
+
+			uni.showToast({ title: '定位获取失败，请检查定位权限和GPS', icon: 'none', duration: 2200 });
+		},
+
+
+		applyLocation(location) {
 			this.checkinData.latitude = Number(location.latitude);
 			this.checkinData.longitude = Number(location.longitude);
 			this.checkinData.address = location.address || this.address || '';
 			this.task1Finished = true;
 			this.locDone = true;
-			// 现在不再有 isMock = true 的分支
-		},
-		// 新增：调用后端代理的高德逆地理编码
-		async getAmapRegeo(lngLat) {
-			return new Promise((resolve, reject) => {
-				uni.request({
-					url: `/amap/regeo`,
-					method: 'GET',
-					data: {
-						location: lngLat,
-						extensions: 'base'
-					},
-					success: (res) => {
-						resolve(res.data)
-					},
-					fail: (err) => {
-						reject(err)
-					}
-				})
-			})
 		},
 
 		// ===== 【调试造假数据块 - 结束】 =====
@@ -654,52 +652,43 @@ export default {
 		},
 		// 获取设备当前定位（gcj02）
 		getCurrentLocation() {
-			return new Promise(async (resolve, reject) => {
-				// 先尝试高精度
-				uni.getLocation({
+			const getLocation = options => new Promise((resolve, reject) => {
+				uni.getLocation(Object.assign({
 					type: 'gcj02',
+					success: resolve,
+					fail: reject
+				}, options));
+			});
+			const normalize = res => {
+				const addressInfo = res.address || {};
+				const address = [
+					addressInfo.province,
+					addressInfo.city,
+					addressInfo.district,
+					addressInfo.street,
+					addressInfo.streetNum
+				].filter(Boolean).join('');
+				return {
+					latitude: res.latitude,
+					longitude: res.longitude,
+					address
+				};
+			};
+
+			return getLocation({
+				geocode: true,
+				isHighAccuracy: true,
+				timeout: 8000,
+				highAccuracyExpireTime: 3500
+			}).then(normalize).catch(error => {
+				const message = String((error && error.errMsg) || (error && error.message) || '').toLowerCase();
+				const canRetry = /timeout|time out|signal|weak|poor|system error|location fail/.test(message);
+				if (!canRetry || /auth|permission|denied|privacy|cancel/.test(message)) throw error;
+				return getLocation({
 					geocode: true,
-					isHighAccuracy: true,
-					timeout: 8000,
-					highAccuracyExpireTime: 3500,
-					success: res => {
-						let address = '';
-						if (res.address) {
-							address = [
-								res.address.province,
-								res.address.city,
-								res.address.district,
-								res.address.street,
-								res.address.streetNum
-							].filter(Boolean).join('');
-						}
-						resolve({
-							latitude: res.latitude,
-							longitude: res.longitude,
-							address
-						});
-					},
-					fail: async (err) => {
-						// 高精度失败，尝试模糊定位兜底
-						if (err.errMsg?.includes('timeout') || err.errMsg?.includes('fail')) {
-							uni.getLocation({
-								type: 'gcj02',
-								isHighAccuracy: false,
-								timeout: 6000,
-								success: res2 => {
-									resolve({
-										latitude: res2.latitude,
-										longitude: res2.longitude,
-										address: ''
-									});
-								},
-								fail: err2 => reject(err2)
-							})
-						} else {
-							reject(err);
-						}
-					}
-				});
+					isHighAccuracy: false,
+					timeout: 8000
+				}).then(normalize);
 			});
 		},
 		// 本地时间格式化为 yyyy-MM-ddTHH:mm:ss
@@ -987,8 +976,10 @@ export default {
 				this.task2Done = true;
 				this.task3Done = true;
 				this.currentTask = 3;
+				this.orderStatus = 'COMPLETED';
 				uni.showToast({ title: '陪诊记录已提交', icon: 'success' });
-				await this.loadOrderDetail(this.currentOrderId, 'COMPLETED');
+				this.currentOrderId = '';
+				await this.retryLoad();
 			} catch (error) {
 				this.handleError(error, '陪诊记录提交失败');
 			} finally {
@@ -1262,17 +1253,18 @@ export default {
 	display: flex;
 	align-items: center;
 	margin-bottom: 30rpx;
+	gap:20rpx
 }
 
 .avatar {
-	width: 110rpx;
-	height: 110rpx;
-	background: #f3e8fc;
+	width: 100rpx;
+	height: 100rpx;
+	background: #eef4ff;
 	border-radius: 20rpx;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	margin-right: 24rpx;
+	/* margin-right: 24rpx; */
 }
 
 .row-name {
@@ -1306,7 +1298,7 @@ export default {
 }
 
 .info-val {
-	margin-left: 14rpx;
+	/* margin-left: 14rpx; */
 	color: #909399;
 }
 
@@ -1388,7 +1380,7 @@ export default {
 }
 
 .task-title {
-	font-size: 30rpx;
+	font-size: 26rpx;
 	font-weight: 700;
 	color: #414040;
 	margin-bottom: 16rpx;
@@ -1409,35 +1401,35 @@ export default {
 	color: #fff;
 	border-radius: 16rpx;
 	padding: 16rpx 32rpx;
-	font-size: 30rpx;
+	font-size: 26rpx;
 	border: none;
 }
 
 
 
 .form-label {
-	font-size: 30rpx;
+	font-size: 24rpx;
 	color: #333;
 	margin: 24rpx 0 12rpx;
 }
 
 .textarea {
 	width: 100%;
-	min-height: 160rpx;
+	min-height: 100rpx;
 	background: #f7f8fa;
-	border-radius: 20rpx;
+	border-radius: 10rpx;
 	padding: 24rpx;
-	font-size: 30rpx;
+	font-size: 26rpx;
 	box-sizing: border-box;
 }
 
 .picker-box {
 	background: #f7f8fa;
-	border-radius: 20rpx;
+	border-radius: 10rpx;
 	padding: 0 24rpx;
-	height: 80rpx;
-	line-height: 80rpx;
-	font-size: 30rpx;
+	height: 60rpx;
+	line-height: 60rpx;
+	font-size: 26rpx;
 	border: 2rpx solid #ddd;
 }
 
@@ -1449,10 +1441,12 @@ export default {
 .radio-item {
 	flex: 1;
 	text-align: center;
-	padding: 18rpx 0;
+	/* padding: 18rpx 0; */
 	border: 2rpx solid #ddd;
 	font-size: 25rpx;
 	font-weight: bold;
+	height: 60rpx;
+	line-height: 60rpx;
 }
 
 .radio-item.active {
@@ -1461,34 +1455,36 @@ export default {
 	border-color: #27ae60;
 }
 
-.submit-btn {
+/* .submit-btn {
 	width: 100%;
 	background: #27ae60;
 	color: #fff;
-	/* border-radius: 20rpx; */
-	/* padding: 22rpx 0; */
+
 	font-size: 25rpx;
 	border: none;
 	font-weight: bold;
 	height: 80rpx;
 	line-height: 80rpx;
-	/* border: 2px solid #27ae60; */
-	/* margin-top: 20rpx; */
-}
 
-.purple-btn {
+} */
+button{
 	background: #2563ff;
 	color: #fff;
 	width: 100%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 25rpx;
+	font-size: 26rpx;
 	border: none;
 	font-weight: bold;
-	height: 80rpx;
-	line-height: 80rpx;
+	height: 64rpx;
+	line-height: 64rpx;
 	/* border: 2px solid #2563ff; */
+}
+button[disabled] {
+	background-color: #a0cfff !important;
+	color: #fff !important;
+	border: 0 !important;
 }
 
 .done-row {
@@ -1505,17 +1501,12 @@ export default {
 	margin-left: 10rpx;
 }
 
-.purple-btn[disabled] {
-	background-color: #d4a0ff !important; //禁用浅紫色
-	color: #fff !important;
-	border: 0 !important;
-}
 
-.submit-btn[disabled] {
-	background-color: #7fe2a7 !important; //禁用浅紫色
+/* .submit-btn[disabled] {
+	background-color: #7fe2a7 !important;
 	color: #fff !important;
 	border: 0 !important;
-}
+} */
 
 .tab-bar {
 	position: fixed;
@@ -1545,7 +1536,7 @@ export default {
 
 
 
-.purple-btn .u-icon {
+.u-icon {
 	margin-right: 5px;
 }
 </style>

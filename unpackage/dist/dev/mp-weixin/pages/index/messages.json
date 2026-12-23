@@ -1,5 +1,6 @@
 {
-  "navigationBarTitleText": "",
+  "navigationBarTitleText": "消息中心",
+  "navigationBarBackgroundColor": "#ffffff",
   "usingComponents": {
     "u--input": "/uni_modules/uview-ui/components/u--input/u--input",
     "u-tabs": "/uni_modules/uview-ui/components/u-tabs/u-tabs",

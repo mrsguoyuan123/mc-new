@@ -107,15 +107,14 @@
 						<view :class="{ active: mediaTab === 'guide' }" @click="mediaTab = 'guide'">图解</view>
 					</view>
 				</view>
-				<view v-if="mediaTab === 'video' && currentAction && currentAction.videoUrl" class="video-wrap">
-					<video style="width: 100%; height: 100%;" :src="currentAction.videoUrl" controls
-						show-center-play-btn object-fit="cover"></video>
-				</view>
-				<view v-else-if="mediaTab === 'video' && currentAction" class="video-wrap" :class="coverClass"
-					@click="playVideo">
-				</view>
-				<view v-else-if="mediaTab === 'video'" class="video-wrap video-empty">
-					<u-icon name="photo" color="#b8c2d5" size="34"></u-icon><text>暂无动作视频</text>
+				<view v-if="mediaTab === 'video'" class="video-wrap" :class="{ 'video-empty': !currentVideoUrl }">
+					<video v-if="currentVideoUrl && !videoLoadError" style="width: 100%; height: 100%;"
+						:src="currentVideoUrl" controls show-center-play-btn object-fit="cover"
+						@error="handleVideoError"></video>
+					<template v-else>
+						<u-icon name="photo" color="#b8c2d5" size="34"></u-icon>
+						<text>{{ videoLoadError ? '视频加载失败，请检查网络或视频格式' : '暂无视频' }}</text>
+					</template>
 				</view>
 				<view v-else-if="guideImages.length" class="diagram-panel">
 					<swiper class="diagram-swiper" :current="guideIndex" circular
@@ -124,7 +123,7 @@
 						<swiper-item v-for="(img, index) in guideImages" :key="index">
 							<view class="diagram-slide">
 								<image class="diagram-image" :src="resolveMediaUrl(img)" mode="aspectFit"
-									@click="previewGuideImage(index)"></image>
+									@click="previewGuideImage(index)" @error="handleGuideImageError(img, $event)"></image>
 								<view class="diagram-badge">{{ index + 1 }} / {{ guideImages.length }}</view>
 							</view>
 						</swiper-item>
@@ -132,7 +131,7 @@
 				</view>
 				<view v-else class="diagram-panel diagram-empty">
 					<u-icon name="photo" color="#b8c2d5" size="34"></u-icon>
-					<text>暂无动作图解</text>
+					<text>暂无图片</text>
 				</view>
 				<view class="media-name-row">
 					<text class="media-name">{{ currentAction ? currentAction.name : '暂无动作' }}</text>
@@ -444,6 +443,83 @@ import {
 	getMeExerciseEvalConfigApi
 } from '@/api/frontApikit.js'
 
+const MEDIA_API_ORIGIN = 'https://followup.ijunyuan.cn'
+const MEDIA_API_BASE = MEDIA_API_ORIGIN + '/api/v1'
+
+function parseMediaJson(value) {
+	if (typeof value !== 'string') return value
+	var text = value.trim()
+	if (!text || (text.charAt(0) !== '{' && text.charAt(0) !== '[')) return value
+	try {
+		return JSON.parse(text)
+	} catch (error) {
+		return value
+	}
+}
+
+function extractMediaRef(value) {
+	value = parseMediaJson(value)
+	if (value === null || value === undefined) return ''
+	if (typeof value === 'string') return value.trim()
+	if (typeof value !== 'object') return ''
+	if (value.dir && value.filename && !value.url && !value.fileUrl) {
+		return String(value.dir).replace(/\/+$/, '') + '/' + value.filename
+	}
+	var keys = ['videoUrl', 'imageUrl', 'mediaUrl', 'fileUrl', 'accessUrl', 'downloadUrl',
+		'previewUrl', 'fullUrl', 'url', 'src', 'image', 'img', 'video', 'filePath', 'path',
+		'fileName', 'filename', 'fileKey']
+	for (var i = 0; i < keys.length; i += 1) {
+		if (value[keys[i]] !== undefined && value[keys[i]] !== null) {
+			var ref = extractMediaRef(value[keys[i]])
+			if (ref) return ref
+		}
+	}
+	var nestedKeys = ['data', 'file', 'media', 'resource']
+	for (var j = 0; j < nestedKeys.length; j += 1) {
+		if (value[nestedKeys[j]] && value[nestedKeys[j]] !== value) {
+			var nestedRef = extractMediaRef(value[nestedKeys[j]])
+			if (nestedRef) return nestedRef
+		}
+	}
+	return ''
+}
+
+function normalizeMediaUrl(value) {
+	var ref = extractMediaRef(value)
+	if (!ref || ref.charAt(0) === '{' || ref.charAt(0) === '[') return ''
+	if (/^\/\//.test(ref)) ref = 'https:' + ref
+	ref = ref.replace(/^https?:\/\/115\.159\.151\.158:8081(?=\/api\/v1\/files\/)/i, MEDIA_API_ORIGIN)
+	ref = ref.replace(/^http:\/\/followup\.ijunyuan\.cn(?=\/api\/v1\/)/i, MEDIA_API_ORIGIN)
+	if (/^(https?|wxfile|blob|data|file|cloud):/i.test(ref)) return ref
+	if (/^[a-zA-Z]:[\\/]/.test(ref)) return ref
+	if (/^\/static\//i.test(ref)) return ref
+	if (/^@?\/?static\//i.test(ref)) return '/' + ref.replace(/^@?\//, '')
+	if (/^\.{1,2}\//.test(ref)) return ref
+	ref = ref.replace(/\\/g, '/')
+	if (/^\/?api\/v1\/files\//i.test(ref)) {
+		return MEDIA_API_ORIGIN + '/' + ref.replace(/^\/+/, '')
+	}
+	if (/^\/?files\//i.test(ref)) {
+		return MEDIA_API_BASE + '/' + ref.replace(/^\/+/, '')
+	}
+	if (ref.charAt(0) === '/') return MEDIA_API_BASE + ref
+	return MEDIA_API_BASE + '/files/' + ref.replace(/^\/+/, '')
+}
+
+function isStepImageRef(value) {
+	var ref = extractMediaRef(value)
+	if (!ref) return false
+	if (/\.(?:mp4|m3u8|mov|m4v|webm|avi|3gp)(?:[?#]|$)/i.test(ref)) return false
+	if (/^(https?:|wxfile:|blob:|data:image|file:|cloud:|\/?files\/|static\/|@\/|\.{1,2}\/)/i.test(ref)) return true
+	if (/^[a-zA-Z]:[\\/]/.test(ref)) return true
+	return /\.(?:png|jpe?g|gif|webp|bmp|svg|heic|heif)(?:[?#]|$)/i.test(ref)
+}
+
+function isVideoRef(value) {
+	var ref = extractMediaRef(value)
+	return /\.(?:mp4|m3u8|mov|m4v|webm|avi|3gp)(?:[?#]|$)/i.test(ref)
+}
+
 /**
  * 创建训练评估表单默认值
  * @returns {Object} 评估表单对象
@@ -555,11 +631,25 @@ function normalizeEvaluationResult(result) {
 
 function normalizeVideoUrl(item) {
 	item = item || {}
-	var direct = item.videoUrl ? String(item.videoUrl).trim() : ''
-	if (direct) return direct
 	var mediaType = item.mediaType ? String(item.mediaType).toUpperCase() : ''
-	var mediaUrl = item.mediaUrl ? String(item.mediaUrl).trim() : ''
-	if (mediaType === 'VIDEO' && mediaUrl) return mediaUrl
+	var directKeys = ['videoUrl', 'video', 'videoPath', 'mediaFileUrl']
+	for (var i = 0; i < directKeys.length; i += 1) {
+		if (item[directKeys[i]]) {
+			var direct = normalizeMediaUrl(item[directKeys[i]])
+			if (direct) return direct
+		}
+	}
+	if (item.mediaUrl) {
+		var mediaUrl = normalizeMediaUrl(item.mediaUrl)
+		var isVideoType = mediaType.indexOf('VIDEO') !== -1
+		var isImageType = mediaType.indexOf('IMAGE') !== -1
+		if (mediaUrl && (isVideoType || (!isImageType && isVideoRef(item.mediaUrl)))) return mediaUrl
+	}
+	var action = item.action || item.exerciseAction || item.libraryAction
+	if (action && action !== item && typeof action === 'object') {
+		var actionVideo = normalizeVideoUrl(action)
+		if (actionVideo) return actionVideo
+	}
 	return null
 }
 
@@ -567,32 +657,41 @@ function normalizeGuideImages(item) {
 	item = item || {}
 	var result = []
 	var mediaType = item.mediaType ? String(item.mediaType).toUpperCase() : ''
-	var mediaUrl = item.mediaUrl ? String(item.mediaUrl).trim() : ''
-	// 后端动作库：mediaType=IMAGE 时 mediaUrl 即动作图解
-	if ((!mediaType || mediaType === 'IMAGE') && mediaUrl) {
-		result.push(mediaUrl)
+	if (item.mediaUrl) {
+		var mediaUrl = normalizeMediaUrl(item.mediaUrl)
+		var isVideoType = mediaType.indexOf('VIDEO') !== -1
+		if (mediaUrl && !isVideoType && !isVideoRef(item.mediaUrl)) result.push(mediaUrl)
 	}
-	var source = []
-	if (Array.isArray(item.guideImages)) {
-		source = item.guideImages
-	} else if (Array.isArray(item.images)) {
-		source = item.images
-	} else if (Array.isArray(item.steps)) {
-		source = item.steps
+	if ((!mediaType || mediaType.indexOf('IMAGE') !== -1) && item.imageUrl) {
+		var imageUrl = normalizeMediaUrl(item.imageUrl)
+		if (imageUrl && result.indexOf(imageUrl) === -1) result.push(imageUrl)
 	}
-	source.forEach(function (entry) {
-		if (entry === null || entry === undefined) return
-		if (typeof entry === 'string') {
-			var text = entry.trim()
-			if (text && result.indexOf(text) === -1) result.push(text)
-			return
-		}
-		if (typeof entry === 'object') {
-			var ref = entry.imageUrl || entry.url || entry.img || entry.image || entry.fileUrl || entry.src || ''
-			ref = ref ? String(ref).trim() : ''
-			if (ref && result.indexOf(ref) === -1) result.push(ref)
-		}
-	})
+
+	function appendSource(value, fromSteps) {
+		value = parseMediaJson(value)
+		if (value === null || value === undefined || value === '') return
+		var list = Array.isArray(value) ? value : [value]
+		list.forEach(function (entry) {
+			if (fromSteps && !isStepImageRef(entry)) return
+			var ref = normalizeMediaUrl(entry)
+			if (ref && !isVideoRef(ref) && result.indexOf(ref) === -1) result.push(ref)
+		})
+	}
+
+	appendSource(item.guideImages, false)
+	appendSource(item.imageUrls, false)
+	appendSource(item.images, false)
+	appendSource(item.pictures, false)
+	appendSource(item.photos, false)
+	appendSource(item.steps, true)
+	appendSource(item.stepsJson, true)
+	var action = item.action || item.exerciseAction || item.libraryAction
+	if (action && action !== item && typeof action === 'object') {
+		var actionImages = normalizeGuideImages(action)
+		actionImages.forEach(function (image) {
+			if (result.indexOf(image) === -1) result.push(image)
+		})
+	}
 	return result
 }
 
@@ -675,6 +774,7 @@ export default {
 			actionLoading: false,
 			mediaTab: 'video',
 			guideIndex: 0,
+			videoLoadError: false,
 			assessmentExpanded: true,
 			warningVisible: false,
 			activeTab: 'health',
@@ -715,6 +815,9 @@ export default {
 			return this.currentAction && Array.isArray(this.currentAction.guideImages)
 				? this.currentAction.guideImages
 				: []
+		},
+		currentVideoUrl: function () {
+			return this.currentAction ? normalizeMediaUrl(this.currentAction.videoUrl) : ''
 		},
 		showGroupButtonText: function () {
 			if (!this.currentAction) return '完成这一组'
@@ -925,6 +1028,11 @@ export default {
 		this.clearTimer()
 		clearTimeout(this.toastTimer)
 	},
+	watch: {
+		currentVideoUrl: function () {
+			this.videoLoadError = false
+		}
+	},
 	created() {
 		this.getMeExercisePlanApi()
 		this.loadEvalConfig()
@@ -949,15 +1057,17 @@ export default {
 			return result
 		},
 		resolveMediaUrl: function (url) {
-			if (!url) return ''
-			var value = String(url).trim()
-			if (!value) return ''
-			if (/^(https?:|wxfile:|blob:|data:|file:|cloud:|static\/|@\/|\/static\/|\.\/)/i.test(value)) return value
-			if (/^[a-zA-Z]:[\\/]/.test(value)) return value
-			return 'http://followup.ijunyuan.cn/api/v1/files/' + value.replace(/^\/+/, '')
+			return normalizeMediaUrl(url)
 		},
 		onGuideSwiperChange: function (event) {
 			this.guideIndex = event.detail.current
+		},
+		handleGuideImageError: function (url, event) {
+			console.error('康复图片加载失败：', normalizeMediaUrl(url), event && event.detail)
+		},
+		handleVideoError: function (event) {
+			this.videoLoadError = true
+			console.error('康复视频加载失败：', this.currentVideoUrl, event && event.detail)
 		},
 		previewGuideImage: function (index) {
 			var urls = this.guideImages.map(this.resolveMediaUrl).filter(Boolean)
@@ -1603,16 +1713,25 @@ export default {
 		 * @param {String} selector 节点选择器
 		 * @param {Number} duration 滚动时长(ms)
 		 */
-		scrollToElement: function (selector, duration) {
+		scrollToElement: function (selector, duration, retryCount) {
+			var self = this
+			var retries = retryCount || 0
 			this.$nextTick(function () {
 				setTimeout(function () {
-					var query = uni.createSelectorQuery()
+					var query = uni.createSelectorQuery().in(self)
 					query.select(selector).boundingClientRect()
 					query.selectViewport().scrollOffset()
 					query.exec(function (res) {
 						var rect = res && res[0]
 						var viewport = res && res[1]
-						if (!rect) return
+						if (!rect) {
+							if (retries < 4) {
+								setTimeout(function () {
+									self.scrollToElement(selector, duration, retries + 1)
+								}, 80)
+							}
+							return
+						}
 						var currentTop = viewport && viewport.scrollTop ? viewport.scrollTop : 0
 						uni.pageScrollTo({
 							scrollTop: Math.max(0, currentTop + rect.top),

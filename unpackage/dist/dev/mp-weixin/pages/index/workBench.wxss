@@ -11,6 +11,12 @@
 	padding: 60rpx 0;
 	font-size: 28rpx;
 }
+.list-footer.data-v-34cb978e {
+	text-align: center;
+	color: #909399;
+	padding: 28rpx 0 40rpx;
+	font-size: 24rpx;
+}
 .call-loading-mask.data-v-34cb978e {
 	position: fixed;
 	top: 0;

@@ -1,9 +1,11 @@
 
 .diet-six-meal.data-v-6d930cda {
+
     background-color: #f7f8fa;
     min-height: 100vh;
-    padding-bottom: 120rpx;
-    padding: 0 30rpx;
+    padding: 0 30rpx 120rpx;
+    padding-top: calc(var(--status-bar, 0px) + 88rpx);
+    box-sizing: border-box;
 }
 .header.data-v-6d930cda {
     display: flex;

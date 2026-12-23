@@ -355,7 +355,7 @@
 							<u-icon v-if="item.status === 'TAKEN'" name="checkmark-circle-fill" color="#06b370"
 								size="44rpx"></u-icon>
 							<text v-else class="custom-icon custom-icon-PillOutline icon-bold"
-								style="font-size:40rpx;color:#999;"></text>
+								style="font-size:40rpx;color:#0066ee;"></text>
 						</view>
 						<view class="massage-content">
 							<view class="view-text">
@@ -602,7 +602,7 @@ export default {
 		async saveItem() {
 			uni.showLoading({ title: '保存中...' })
 			try {
-				console.log(232323, this.formPressure, this.formGlucose)
+				// console.log(232323, this.formPressure, this.formGlucose)
 				const [pressureRes, glucoseRes] = await Promise.allSettled([
 					postMeHealthRecordsApi(this.formPressure),
 					postMeHealthRecordsApi(this.formGlucose)
@@ -616,6 +616,7 @@ export default {
 				} else {
 					uni.showToast({ title: '全部保存失败', icon: 'error' })
 				}
+				this.getMeHealthRecords()
 
 			} catch (e) {
 				console.log('报错：', e)
@@ -924,7 +925,7 @@ export default {
 	border: 2rpx solid #b4d3ff;
 	border-radius: 20rpx;
 	padding: 0 24rpx;
-	height: 88rpx;
+	height: 80rpx;
 	background: #fff;
 }
 
@@ -1078,6 +1079,7 @@ export default {
 /* 右边文字 标记已服用*/
 .page-heathCenter .massage-list .massage-icon-right {
 	width: 260rpx;
+	text-align:right
 
 }
 
@@ -1249,7 +1251,7 @@ export default {
 }
 
 .dialog-title {
-	font-size: 40rpx;
+	font-size: 30rpx;
 	font-weight: 600;
 	color: #222;
 	margin-bottom: 20rpx;
@@ -1269,23 +1271,24 @@ export default {
 
 .btn-cancel {
 	flex: 1;
-	height: 88rpx;
-	line-height: 88rpx;
+	height: 80rpx;
+	line-height: 80rpx;
 	text-align: center;
 	background: #f4f5f7;
 	border-radius: 44rpx;
-	font-size: 30rpx;
+	font-size: 26rpx;
 	color: #333;
 }
 
 .btn-confirm {
 	flex: 1;
-	height: 88rpx;
-	line-height: 88rpx;
+	height: 80rpx;
+	line-height: 80rpx;
+	
 	text-align: center;
 	background: #0066ee;
 	border-radius: 44rpx;
-	font-size: 30rpx;
+	font-size: 26rpx;
 	color: #fff;
 }
 

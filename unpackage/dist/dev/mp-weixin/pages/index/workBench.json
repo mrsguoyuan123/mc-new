@@ -1,6 +1,9 @@
 {
   "navigationBarTitleText": "客服工作台",
   "navigationBarBackgroundColor": "#ffffff",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "onReachBottomDistance": 120,
   "usingComponents": {
     "u-icon": "/uni_modules/uview-ui/components/u-icon/u-icon",
     "u--input": "/uni_modules/uview-ui/components/u--input/u--input",

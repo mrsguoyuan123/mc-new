@@ -6,6 +6,8 @@ page.data-v-62e003c3 {
 	min-height: 100vh;
 	background: #f7f8fa;
 	padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+	padding-top: calc(var(--status-bar, 0px) + 88rpx);
+    box-sizing: border-box;
 }
 .status-bar.data-v-62e003c3 {
 	width: 100%;

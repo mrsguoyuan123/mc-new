@@ -31,7 +31,72 @@
 							<text class="val">{{ booking.remark || '暂无' }}</text>
 						</view>
 					</view>
+					<!-- 服务记录 -->
+					<view class="record-wrap" v-show="serviceList.length > 0">
+						<view class="record-head">
+							<view class="head-left">
+								<u-icon name="checkmark-circle" color="#07C160" size="20"></u-icon>
+								<text class="head-title">历史服务记录</text>
+							</view>
+							<u-tag :text="completedCount + ' 次已完成'" type="success" plain size="mini"></u-tag>
 
+						</view>
+						<view class="head-sub">按服务时间倒序展示，包含服务类型、打卡留痕、照片数量与服务反馈。</view>
+
+
+						<view class="record-item" v-for="item in serviceList" :key="item.id">
+							<view class="item-header">
+								<u-tag :text="item.serviceTypeText" :type="item.tagType" plain size="mini"></u-tag>
+								<u-tag :text="item.statusText" :type="item.statusTagType" plain size="mini"></u-tag>
+
+								<text class="item-time">{{ item.serviceDate }}</text>
+							</view>
+
+							<view class="time-line">
+								<u-icon name="clock" color="#409EFF" size="16"></u-icon>
+								<text class="time-text">
+									{{ item.timeRange || '未设置时段' }} · {{ item.caregiverName || '未指定陪诊师' }}
+								</text>
+							</view>
+
+							<view class="item-desc">{{ item.content || '无备注' }}</view>
+
+							<view class="info-row">
+								<view class="info-cell">
+									<view class="flex-start">
+										<u-icon name="map" size="14" color="#9ca3af"></u-icon>
+										<text>服务地点</text>
+									</view>
+									<view class="cell-val">{{ item.address || '未填写' }}</view>
+								</view>
+								<view class="info-cell">
+									<view class="flex-start">
+										<u-icon name="camera" size="14" color="#9ca3af"></u-icon>
+										<text>现场留痕</text>
+									</view>
+
+									<view class="cell-val">
+										{{ item.photoCount > 0 ? `${item.photoCount} 张照片 · 已归档` : '无照片' }}
+									</view>
+								</view>
+							</view>
+
+							<view class="block-title">打卡记录</view>
+							<view class="block-text">
+								开始：{{ item.checkInAt || '--' }} · 结束：{{ item.checkOutAt || '--' }}
+							</view>
+
+							<view class="block-green">
+								<view class="block-title">恢复情况</view>
+								<view class="block-text">{{ item.recovery || '无记录' }}</view>
+							</view>
+							<view class="block-blue">
+								<view class="block-title">服务反馈</view>
+								<view class="block-text">{{ item.feedback || '无反馈' }}</view>
+							</view>
+						</view>
+
+					</view>
 					<!-- 患者卡片 -->
 					<view class="patient-card">
 						<view class="card-header">
@@ -62,7 +127,8 @@
 							<u-icon name="map" color="#666" size="18"></u-icon>
 							<view class="cell-content">
 								<view class="cell-label">就诊医院 / 科室</view>
-								<view class="cell-value">{{ formatEmpty(profilePatient.hospitalName, '暂无') }} · {{ formatEmpty(profilePatient.departmentName, '暂无') }}</view>
+								<view class="cell-value">{{ formatEmpty(profilePatient.hospitalName, '暂无') }} · {{
+									formatEmpty(profilePatient.departmentName, '暂无') }}</view>
 
 							</view>
 						</view>
@@ -179,14 +245,15 @@
 					</view>
 					<text class="diet-tip">支持相册选择或直接拍照，最多保留最近 8 张</text>
 					<view v-if="dietPhotos.length" class="diet-photo-scroll">
-  <view class="diet-photo-wrap">
-    <view v-for="(photo, photoIndex) in dietPhotos" :key="photo.id" class="diet-photo-item" @click="previewDietPhoto(photoIndex)">
-      <view class="img-box">
-        <image :src="photo.url" mode="aspectFill" class="diet-photo-image"></image>
-      </view>
-    </view>
-  </view>
-</view>
+						<view class="diet-photo-wrap">
+							<view v-for="(photo, photoIndex) in dietPhotos" :key="photo.id" class="diet-photo-item"
+								@click="previewDietPhoto(photoIndex)">
+								<view class="img-box">
+									<image :src="photo.url" mode="aspectFill" class="diet-photo-image"></image>
+								</view>
+							</view>
+						</view>
+					</view>
 
 
 
@@ -219,7 +286,8 @@ import {
 	postFilesUploadApi,
 	buildFileAccessUrl,
 	getEscortOrdersByIdApi,
-	getAmapGeocode
+	getAmapGeocode,
+	getEscortServiceHistory
 } from '@/api/frontApikit.js'
 import { formatEmpty } from '@/common/format.js'
 
@@ -233,6 +301,21 @@ export default {
 	},
 	data() {
 		return {
+			serviceTypeMap: {
+				HOSPITAL_ESCORT: { label: '院内陪诊', tagType: 'primary' },
+				FOLLOW_UP_ESCORT: { label: '复诊陪诊', tagType: 'success' },
+				EXAM_ESCORT: { label: '检查陪同', tagType: 'info' },
+				MEDICATION_PICKUP: { label: '取药陪同', tagType: 'info' },
+				HOME_ASSIST: { label: '上门协助健康管理', tagType: 'warning' }
+			},
+			statusMap: {
+				WAIT_ACCEPT: { label: '待接单', tagType: 'warning' },
+				CONFIRMED: { label: '已确认', tagType: 'primary' },
+				IN_SERVICE: { label: '服务中', tagType: 'primary' },
+				COMPLETED: { label: '已完成', tagType: 'success' },
+				CANCELLED: { label: '已取消', tagType: 'error' }
+			},
+
 			formatEmpty,
 			profileLoading: false,
 			profileData: {},
@@ -246,11 +329,16 @@ export default {
 			booking: {},
 			patient: {},
 			role: '',
-			address: ''
+			address: '',
+			serviceList: [],
+			completedCount: 0,
+			serviceTotal: 0,
+
 
 		}
 	},
 	computed: {
+
 		profilePatient() {
 			return this.profileData.patient || this.profileData.patientInfo || {}
 		},
@@ -441,7 +529,11 @@ export default {
 		visible(show) {
 			if (show) {
 				this.loadProfile()
-				this.getOrderDetail()
+
+				this.getEscortServiceHistory()
+				if (this.role == 'CAREGIVER') {
+					this.getOrderDetail()
+				}
 			}
 		},
 		patientId() {
@@ -451,7 +543,11 @@ export default {
 		},
 		orderId() {
 			if (this.visible) {
-				this.getOrderDetail()
+
+				this.getEscortServiceHistory()
+				if (this.role == 'CAREGIVER') {
+					this.getOrderDetail()
+				}
 			}
 		}
 	},
@@ -461,10 +557,44 @@ export default {
 
 		if (this.visible) {
 			this.loadProfile()
-			this.getOrderDetail()
+			this.getEscortServiceHistory()
+			if (this.role == 'CAREGIVER') {
+				this.getOrderDetail()
+			}
 		}
 	},
 	methods: {
+		fmtIsoTime(str) {
+			if (!this.hasValue(str)) return '--'
+			const d = new Date(str)
+			if (isNaN(d.getTime())) return str
+			const h = String(d.getHours()).padStart(2, '0')
+			const m = String(d.getMinutes()).padStart(2, '0')
+			return `${h}:${m}`
+		},
+		formatServiceRow(row) {
+			const stInfo = this.serviceTypeMap[row.serviceType] || { label: row.serviceType, tagType: 'info' }
+			const stStatus = this.statusMap[row.status] || { label: '未知', tagType: 'info' }
+			return {
+				...row,
+				serviceTypeText: stInfo.label,
+				tagType: stInfo.tagType,
+				statusText: stStatus.label,
+				statusTagType: stStatus.tagType,
+				checkInAt: this.fmtIsoTime(row.checkInAt),
+				checkOutAt: this.fmtIsoTime(row.checkOutAt),
+				// 模板直接使用，不做转义
+				serviceDate: row.serviceDate || '',
+				timeRange: row.timeRange || '',
+				content: row.content || '',
+				photoCount: Number(row.photoCount || 0),
+				caregiverName: row.caregiverName || '',
+				address: row.address || '',
+				recovery: row.recovery || '',
+				feedback: row.feedback || ''
+			}
+		},
+
 		readCurrentUser() {
 			try {
 				const raw = uni.getStorageSync('userInfo')
@@ -489,9 +619,38 @@ export default {
 			}
 			return map[String(period || '').toUpperCase()] || period || ''
 		},
+		async getEscortServiceHistory() {
+			const archivePatientId = this.archivePatientId
+			if (!archivePatientId) {
+				console.warn('archivePatientId 为空，跳过服务历史请求')
+				this.serviceList = []
+				this.completedCount = 0
+				this.serviceTotal = 0
+				return
+			}
+			try {
+				const res = await getEscortServiceHistory({
+					patientId: archivePatientId,
+					page: 1,
+					pageSize: 20
+				})
+				const rawList = res.list || []
+				this.serviceList = rawList.map(item => this.formatServiceRow(item))
+				this.completedCount = res.completedCount || 0
+				this.serviceTotal = res.total || 0
+				console.log('服务列表：', this.serviceList)
+			} catch (error) {
+				console.error('getEscortServiceHistory 异常：', error)
+				this.serviceList = []
+				this.completedCount = 0
+				this.serviceTotal = 0
+			}
+		},
+
+
 		async getOrderDetail() {
 			const orderId = this.archiveOrderId
-			console.log('进入 getOrderDetail，archiveOrderId：', orderId)
+			// console.log('进入 getOrderDetail，archiveOrderId：', orderId)
 			if (!orderId) {
 				this.booking = {}
 				return
@@ -504,7 +663,7 @@ export default {
 				this.booking = res.booking || {}
 				this.patient = res.patient || {}
 				this.address = res.serviceAddress || ''
-				console.log('getOrderDetail 成功：', this.booking)
+				// console.log('getOrderDetail 成功：', this.booking)
 			} catch (error) {
 				console.error('getOrderDetail 异常：', error)
 				this.booking = {}
@@ -1053,8 +1212,11 @@ export default {
 }
 
 .archive-scroll {
-	flex: 1;
+	flex: 1 1 0;
+	height: 0;
 	min-height: 0;
+	overflow: hidden;
+	-webkit-overflow-scrolling: touch;
 	padding: 22rpx 24rpx;
 	box-sizing: border-box;
 }
@@ -1581,7 +1743,7 @@ export default {
 }
 
 .cell-value {
-	font-size: 26rpx;
+	font-size: 24rpx;
 	color: #165cf5;
 	font-weight: 500;
 }
@@ -1593,32 +1755,200 @@ export default {
 	height: 84rpx;
 	font-size: 30rpx;
 }
+
 .diet-photo-scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.diet-photo-wrap {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 12rpx;
-}
-.diet-photo-item {
-  flex: 0 0 calc((100% - 24rpx) / 3);
-}
-.img-box {
-  position: relative;
-  width: 100%;
-  height: 0;
-  padding-top: 100%;
-  overflow: hidden;
-  border-radius: 16rpx;
-}
-.diet-photo-image {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
 }
 
+.diet-photo-wrap {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 12rpx;
+}
+
+.diet-photo-item {
+	flex: 0 0 calc((100% - 24rpx) / 3);
+}
+
+.img-box {
+	position: relative;
+	width: 100%;
+	height: 0;
+	padding-top: 100%;
+	overflow: hidden;
+	border-radius: 16rpx;
+}
+
+.diet-photo-image {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.service-record-page {
+	padding: 24rpx;
+	background-color: #f8fafc;
+	min-height: 100vh;
+	font-size: 28rpx;
+}
+
+.tip-card {
+	background: #fff9e6;
+	border-radius: 20rpx;
+	padding: 24rpx;
+	margin-bottom: 24rpx;
+	border: 1rpx solid #ffeeba;
+}
+
+.tip-title {
+	display: flex;
+	align-items: center;
+	font-weight: bold;
+	color: #9c5c00;
+	margin-bottom: 12rpx;
+}
+
+.tip-title text {
+	margin-left: 8rpx;
+}
+
+.tip-row {
+	color: #7b4b00;
+	margin-bottom: 8rpx;
+}
+
+.tip-desc {
+	color: #7b4b00;
+	line-height: 1.6;
+}
+
+.record-wrap {
+	background: #ffffff;
+	border-radius: 20rpx;
+	padding: 28rpx;
+	/* border: 1rpx solid #dcfce7; */
+	margin-bottom: 20rpx;
+}
+
+.record-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 12rpx;
+}
+
+.head-left {
+	display: flex;
+	align-items: center;
+}
+
+.head-title {
+	font-size: 28rpx;
+	font-weight: bold;
+	margin-left: 8rpx;
+	color: #1f2937;
+}
+
+.head-sub {
+	color: #6b7280;
+	font-size: 24rpx;
+	margin-bottom: 24rpx;
+}
+
+.record-item {
+	background: #f9fafb;
+	border-radius: 20rpx;
+	padding: 24rpx;
+	margin-bottom: 20rpx;
+}
+
+.item-header {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	margin-bottom: 16rpx;
+}
+
+.item-time {
+	color: #9ca3af;
+	margin-left: auto;
+	font-size: 24rpx;
+
+}
+
+.time-line {
+	display: flex;
+	align-items: center;
+	margin-bottom: 16rpx;
+	font-size: 24rpx;
+
+}
+
+.time-text {
+	margin-left: 8rpx;
+	font-weight: 500;
+
+}
+
+.item-desc {
+	color: #374151;
+	line-height: 1.6;
+	margin-bottom: 20rpx;
+	font-size: 28rpx;
+
+}
+
+.info-row {
+	display: flex;
+	gap: 16rpx;
+	margin-bottom: 20rpx;
+}
+
+.info-cell {
+	flex: 1;
+	background: #fff;
+	padding: 16rpx;
+	border-radius: 16rpx;
+}
+
+.info-cell .flex-start {
+	color: #9ca3af;
+	gap: 10rpx;
+	font-size: 24rpx;
+}
+
+.cell-val {
+	margin-top: 8rpx;
+	color: #333;
+	font-size: 26rpx;
+
+}
+
+.block-title {
+	font-weight: bold;
+	margin-bottom: 8rpx;
+	font-size: 28rpx;
+}
+
+.block-text {
+	line-height: 1.6;
+	color: #333;
+	font-size: 28rpx;
+}
+
+.block-green {
+	background: #ecfdf5;
+	padding: 20rpx;
+	border-radius: 16rpx;
+	margin: 12rpx 0;
+}
+
+.block-blue {
+	background: #eff6ff;
+	padding: 20rpx;
+	border-radius: 16rpx;
+}
 </style>

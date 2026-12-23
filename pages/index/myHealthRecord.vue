@@ -1,16 +1,7 @@
 <template>
   <view class="archive-page">
-    <!-- 状态栏占位 -->
-    <!-- <view class="status-bar" :style="{ height: (statusBarHeight || 0) + 'px' }"></view> -->
-    <!-- 自定义导航栏 -->
-    <view class="custom-nav">
-      <!-- 返回按钮 -->
-      <view class="nav-back" @click="handleBack()">
-        <u-icon name="arrow-left" color="#fff" size="36rpx"></u-icon>
-      </view>
-      <!-- 中间标题 -->
-      <view class="nav-title">患者临床档案</view>
-    </view>
+  
+   
     <view class="archive-content">
       <view v-if="loading" class="state-card">
         <u-loading-icon mode="circle" color="#2563eb" size="28"></u-loading-icon>
@@ -877,16 +868,7 @@ export default {
 </script>
 
 <style scoped>
-.custom-nav {
-  height: 44px;
-  background-color: #ffffff;
-  display: flex;
-  align-items: center;
-  padding: 0 30rpx;
-  background: linear-gradient(180deg, #4080ff 0%, #70b0ff 100%);
-  color: #fff;
 
-}
 
 .nav-back {
   width: 70rpx;
@@ -912,7 +894,7 @@ export default {
   padding: 20rpx 20rpx calc(40rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   background: #f3f6fb;
-  background: linear-gradient(180deg, #70b0ff 0%, #ffffff 5%, #f7f7f7 100%);
+  /* background: linear-gradient(180deg, #70b0ff 0%, #ffffff 5%, #f7f7f7 100%); */
 }
 
 .state-card {
@@ -1182,7 +1164,8 @@ export default {
   display: block;
   font-size: 24rpx;
   line-height: 1.4;
-  font-weight: 600;
+  font-weight: 500;
+  margin-top:10rpx;
   color: #333;
   word-break: break-all;
 }

@@ -1,13 +1,13 @@
 <template>
 	<view class="chat-page">
 		<view class="status-bar" :style="{ height: (statusBarHeight || 0) + 'px' }"></view>
-		<view class="custom-nav">
+		<view class="custom-nav" :style="{ top: statusBarHeight + 'px' }">
 
 			<view class="nav-back" @click="handleBack()">
 				<u-icon name="arrow-left" color="#222" size="36rpx"></u-icon>
 			</view>
 			<view class="nav-title">
-				<view style="margin-bottom: 10rpx;">{{ (currentConversation && currentConversation.name) ||
+				<view >{{ (currentConversation && currentConversation.name) ||
 					'我的私人医生团队' }}</view>
 				<view class="u-flex flex-start align-center mt-10">
 					<u-badge :isDot="true" type="success"></u-badge>
@@ -1166,7 +1166,7 @@ export default {
 	background-color: #ffffff;
 	display: flex;
 	align-items: center;
-	padding: 20rpx 30rpx;
+	/* padding: 20rpx 30rpx; */
 }
 
 .nav-back {

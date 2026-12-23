@@ -2293,6 +2293,16 @@ export async function putDoctorNotesByIdReadApi(params = {}) { return callApi("P
 export async function putDoctorNotesByIdRepliedApi(params = {}) { return callApi("PUT", "/doctor/notes/{id}/replied", params, {"pathNames":["id"],"queryNames":[],"hasBody":false,"auth":true,"clearAuth":false}); }
 
 /**
+ * @name 医生回复消息
+ * @method PUT
+ * @url /doctor/notes/{id}/replied
+ * @desc 
+ * @param {Object} params 请求参数
+ * @param {string|number} params.id 留言 ID，必填
+ */
+export async function putDoctorNotesByIdApi(params = {}) { return callApi("PUT", "/doctor/notes/{id}/replied", params, {"pathNames":["id"],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+
+/**
  * @name 医生私有留言列表【V22 新增】
  * @method GET
  * @url /doctor/notes
@@ -2548,3 +2558,45 @@ export async function getAmapGeocode(params = {}) { return callApi("GET", "/amap
  * @desc 
  */
 export async function getAmapRegeo(params = {}) { return callApi("GET", "/amap/regeo", params, {"pathNames":[],"queryNames":[],"hasBody":true,"auth":true,"clearAuth":false}); }
+/**
+ * @name 陪诊历史
+ * @method GET
+ * @url /escort/users/{patientId}/service-history
+ * @desc 获取患者陪诊服务历史记录（分页）
+ */
+export async function getEscortServiceHistory(params = {}) {
+  return callApi("GET", "/escort/users/{patientId}/service-history", params, {
+    "pathNames": ["patientId"],
+    "queryNames": ["page", "pageSize"],
+    "hasBody": false,
+    "auth": true,
+    "clearAuth": false
+  });
+}
+/**
+ * 获取陪诊服务提醒列表
+ * GET /api/v1/escort/service-reminder
+ */
+export async function getEscortServiceReminderApi(params = {}) {
+  return callApi("GET", "/escort/service-reminder", params, {
+    "pathNames": [],
+    "queryNames": [],
+    "hasBody": false,
+    "auth": true,
+    "clearAuth": false
+  });
+}
+/**
+ * 关闭/取消提醒
+ * PUT /api/v1/escort/service-reminder/{bookingId}/dismiss
+ */
+export async function putEscortReminderDismissApi(params = {}) {
+  return callApi("PUT", "/escort/service-reminder/{bookingId}/dismiss", params, {
+    "pathNames": ["bookingId"],
+    "queryNames": [],
+    "hasBody": true,
+    "auth": true,
+    "clearAuth": false
+  });
+}
+

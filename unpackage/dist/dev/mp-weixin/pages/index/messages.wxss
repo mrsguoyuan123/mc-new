@@ -8,6 +8,13 @@
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
+.list-footer,
+.empty-tip {
+	text-align: center;
+	color: #909399;
+	font-size: 24rpx;
+	padding: 28rpx 0 40rpx;
+}
 .msg-item {
 	background: #ffffff;
 	border-radius: 24rpx;
@@ -72,8 +79,6 @@
 	color: #666;
 }
 
-
-
 /* 红色角标 数字1 */
 .red-badge {
 	min-width: 40rpx;
@@ -87,8 +92,6 @@
 	align-items: center;
 	justify-content: center;
 }
-
-
 
 /* 最右侧箭头 */
 .icon-arrow {

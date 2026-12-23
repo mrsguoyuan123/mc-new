@@ -1,20 +1,9 @@
 <template>
   <view class="my-tabbar">
-    <u-tabbar
-      :value="activeIndex"
-      :placeholder="false"
-      :fixed="true"
-      activeColor="rgb(21, 93, 252)"
-      inactiveColor="#72758b"
-    >
-      <u-tabbar-item
-        v-for="item in tabList"
-        :key="item.pagePath"
-        :text="item.text"
-        :icon="item.icon"
-        :badge="item.badge"
-        @click="handleTabClick(item)"
-      ></u-tabbar-item>
+    <u-tabbar :value="activeIndex" :placeholder="false" :fixed="true" activeColor="rgb(21, 93, 252)"
+      inactiveColor="#72758b">
+      <u-tabbar-item v-for="item in tabList" :key="item.pagePath" :text="item.text" :icon="item.icon"
+        :badge="item.badge" @click="handleTabClick(item)"></u-tabbar-item>
     </u-tabbar>
   </view>
 </template>
@@ -22,6 +11,7 @@
 <script>
 import {
   getMeConversationsApi as fetchConversationsApi,
+  getNotificationsUnreadSummaryApi
 } from '@/api/frontApikit.js'
 export default {
   name: 'myTabbar',
@@ -57,26 +47,40 @@ export default {
     },
     totalUnread: {
       handler(val) {
-   //     console.log('【watch totalUnread】新值=', val)
+        //     console.log('【watch totalUnread】新值=', val)
         this.buildTabList()
       },
       immediate: true
     }
   },
- created() {
-  if(this.role == 'PATIENT'){
-    this.loadConversations()
-  }
-  uni.$on('refreshTabbarUnread', () => {
-    if (this.role === 'PATIENT') {
-      this.loadConversations()
+  created() {
+    if (this.role == 'PATIENT') {
+      this.getNotificationsUnreadSummary()
     }
-  })
-},
-beforeDestroy() {
-  uni.$off('refreshTabbarUnread')
-},
+    uni.$on('refreshTabbarUnread', () => {
+      if (this.role === 'PATIENT') {
+        this.getNotificationsUnreadSummary()
+      }
+    })
+  },
+  beforeDestroy() {
+    uni.$off('refreshTabbarUnread')
+  },
   methods: {
+    async getNotificationsUnreadSummary() {
+      try {
+        const result = await getNotificationsUnreadSummaryApi({})
+
+        // this.doctorMentionCount = result.doctorMentionCount //医生提及数
+        // this.doctorNoteCount = result.doctorNoteCount //医生备注数
+        // this.systemUnreadCount = result.systemUnreadCount //系统未读数
+        // this.userHealthAlertCount = result.userHealthAlertCount //用户健康预警数
+        // this.userUnreadMessages = result.userUnreadMessages //用户未读消息数
+        this.totalUnread = result.systemUnreadCount + result.userUnreadMessages
+      } catch (e) {
+        console.log('getList报错：', e)
+      }
+    },
     async loadConversations() {
       try {
         const result = await fetchConversationsApi()
@@ -89,11 +93,11 @@ beforeDestroy() {
         allMessageList.forEach(item => {
           total += Number(item.unreadCount || 0)
         })
-     //   console.log('【接口返回计算 total】', total)
+        //   console.log('【接口返回计算 total】', total)
         this.totalUnread = total
 
       } catch (e) {
-     //   console.error('拉取消息失败', e)
+        //   console.error('拉取消息失败', e)
       } finally {
         uni.hideLoading()
       }
@@ -145,10 +149,10 @@ beforeDestroy() {
       const msgItem = list.find(i => i.pagePath === '/pages/index/messages')
       if (msgItem) {
         msgItem.badge = this.totalUnread > 0 ? String(this.totalUnread) : ''
-      //  console.log('【消息tab badge赋值】', msgItem.badge)
+        //  console.log('【消息tab badge赋值】', msgItem.badge)
       }
       this.tabList = JSON.parse(JSON.stringify(list)) //  深度克隆，彻底切断引用，Vue2最稳方案
-     // console.log('【最终tabList】', this.tabList)
+      // console.log('【最终tabList】', this.tabList)
     },
     readCurrentUser() {
       try {

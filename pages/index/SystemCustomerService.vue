@@ -1,7 +1,7 @@
 <template>
-	<view class="page-doctorMine">
+	<view class="page-csMine">
 		<view class="status-bar" :style="{ height: (statusBarHeight || 0) + 'px' }"></view>
-		<view class="custom-nav">
+		<view class="custom-nav" :style="{ top: statusBarHeight + 'px' }">
 
 			<view class="nav-back" @click="handleBack()">
 				<u-icon name="arrow-left" color="#222" size="36rpx"></u-icon>
@@ -485,7 +485,7 @@ export default {
 }
 </script>
 <style scoped>
-.page-doctorMine {
+.page-csMine {
 	background-color: #eef0f6;
 	max-width: 500px;
 	margin: 0 auto;
@@ -493,7 +493,7 @@ export default {
 	min-height: 100vh;
 	box-sizing: border-box;
 	padding-bottom: calc(120rpx + var(--safe-area-inset-bottom));
-	padding-bottom: 80px;
+	padding-top: calc(var(--status-bar, 0px) + 88rpx);
 	/* padding-top: calc(60rpx + var(--status-bar-height)); */
 	position: relative;
 }

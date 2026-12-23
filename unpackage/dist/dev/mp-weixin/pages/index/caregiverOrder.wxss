@@ -1,4 +1,11 @@
 
+.page-caregiverOder.data-v-19c64b74{
+	 background-color: #f7f8fa;
+    min-height: 100vh;
+    padding: 0 30rpx 120rpx;
+    padding-top: calc(var(--status-bar, 0px) + 88rpx);
+    box-sizing: border-box;
+}
 .data-v-19c64b74 .u-toast__content__text {
 	line-height: 1.4 !important;
 }
@@ -6,7 +13,6 @@
 	min-height: 100vh;
 	background-color: #f5f6fa;
 }
-
 /* 自定义导航栏 */
 .top-bar.data-v-19c64b74 {
 	background-color: #ffffff;
@@ -62,7 +68,6 @@
 	font-weight: 700;
 	color: #2563ff;
 }
-
 /* 加载/空态 */
 .state-box.data-v-19c64b74 {
 	padding: 180rpx 48rpx;
@@ -102,7 +107,6 @@
 	height: calc(100vh - 180rpx);
 	box-sizing: border-box;
 }
-
 /* 蓝色预约卡片 */
 .booking-card.data-v-19c64b74 {
 	margin: 24rpx;
@@ -169,7 +173,6 @@
 	font-size: 28rpx;
 	color: rgba(255, 255, 255, 0.95);
 }
-
 /* 区块标题 */
 .section-title.data-v-19c64b74 {
 	margin: 36rpx 28rpx 20rpx;
@@ -177,7 +180,6 @@
 	font-weight: 700;
 	color: #222;
 }
-
 /* 对接驻点卡 */
 .station-card.data-v-19c64b74 {
 	margin: 0 24rpx;
@@ -282,7 +284,6 @@
 	background-color: #eaf1ff;
 	color: #2563ff;
 }
-
 /* 服务指引 */
 .guide-card.data-v-19c64b74 {
 	margin: 24rpx;
@@ -322,7 +323,6 @@
 	color: #1f2d3d;
 	font-weight: 700;
 }
-
 /* 取消预约 */
 .cancel-card.data-v-19c64b74 {
 	margin: 8rpx 24rpx 0;

@@ -60,48 +60,48 @@
 				<u-icon name="arrow-right" color="#ffffff" size="19"></u-icon>
 			</view> -->
 
-		<view class="service-card" v-if="hasActiveBook">
-  <!-- 右上角状态标签 -->
-  <view class="status-tag">
-    {{ bookingStatusText }}
-  </view>
+			<view class="service-card" v-if="hasActiveBook">
+				<!-- 右上角状态标签 -->
+				<view class="status-tag">
+					{{ bookingStatusText }}
+				</view>
 
-  <!-- 头部图标 + 标题 -->
-  <view class="card-head">
-    <view class="bell-icon">
-      <text class="custom-icon custom-icon-stop_ringing" style="font-size:40rpx;color:#fff;"></text>
-    </view>
-    <view class="head-text">
-      <view class="tip-text">下一项服务</view>
-      <view class="title">{{ serviceTitle }}</view>
-      <view class="time-text">{{ serviceTimeText }}</view>
-    </view>
-  </view>
+				<!-- 头部图标 + 标题 -->
+				<view class="card-head">
+					<view class="bell-icon">
+						<text class="custom-icon custom-icon-stop_ringing" style="font-size:40rpx;color:#fff;"></text>
+					</view>
+					<view class="head-text">
+						<view class="tip-text">下一项服务</view>
+						<view class="title">{{ serviceTitle }}</view>
+						<view class="time-text">{{ serviceTimeText }}</view>
+					</view>
+				</view>
 
-  <!-- 地点+任务块 -->
-  <view class="info-block">
-    <view class="info-row">
-      <u-icon name="map" color="#fff" size="25rpx"></u-icon>
-      <text>{{ (this.activeBook.serviceAddress || '') + ' · ' + (this.activeBook.meetingPoint || '') }}</text>
-    </view>
-    <view class="info-row">
-      <text class="custom-icon custom-icon-briefcase-l" style="font-size:25rpx;color:#fff;"></text>
-      <text>{{ this.activeBook.precautions || '暂无备注' }}</text>
-    </view>
-  </view>
+				<!-- 地点+任务块 -->
+				<view class="info-block">
+					<view class="info-row">
+						<u-icon name="map" color="#fff" size="25rpx"></u-icon>
+						<text>{{ serviceLocationText }}</text>
+					</view>
+					<view class="info-row">
+						<text class="custom-icon custom-icon-briefcase-l" style="font-size:25rpx;color:#fff;"></text>
+						<text>{{ activeBookPrecautions }}</text>
+					</view>
+				</view>
 
-  <!-- 底部按钮区 -->
-  <view class="card-footer">
-    <view class="btn-detail" @click="openOrderDetailPopup(bookingId)">
-      <text>查看服务详情</text>
-      <u-icon name="arrow-right" color="#2852ed" size="25rpx"></u-icon>
-    </view>
-    <view class="btn-calendar" @click="goCalendar">
-      <text class="custom-icon custom-icon-calendar1" style="font-size:25rpx;color:#fff;"></text>
-      <text>服务日历</text>
-    </view>
-  </view>
-</view>
+				<!-- 底部按钮区 -->
+				<view class="card-footer">
+					<view class="btn-detail" @click="openOrderDetailPopup(bookingId)">
+						<text>查看服务详情</text>
+						<u-icon name="arrow-right" color="#2852ed" size="25rpx"></u-icon>
+					</view>
+					<view class="btn-calendar" @click="goCalendar">
+						<text class="custom-icon custom-icon-calendar1" style="font-size:25rpx;color:#fff;"></text>
+						<text>服务日历</text>
+					</view>
+				</view>
+			</view>
 
 
 
@@ -224,8 +224,10 @@
 
 							<view class="action-row">
 
-								<u-button v-if="order.status === 'CONFIRMED'" type="primary" size="small" text="用户资料"
-									:loading="actionLoading" @click="openPatientArchive(order)"></u-button>
+								<u-button
+									v-if="order.status === 'CONFIRMED' || order.status === 'IN_SERVICE' || order.status === 'COMPLETED'"
+									type="primary" size="small" text="用户资料" :loading="actionLoading"
+									@click="openPatientArchive(order)"></u-button>
 								<!-- @click="openOrderDetail(order)" -->
 								<u-button v-if="order.status === 'WAIT_ACCEPT'" type="warning" size="small" text="接单"
 									:loading="actionLoading" @click="acceptOrder(order)"></u-button>
@@ -236,9 +238,8 @@
 								<!-- IN_SERVICE 继续服务，绿色 type="success" -->
 								<u-button v-if="order.status === 'IN_SERVICE'" type="success" size="small" text="继续服务"
 									:loading="actionLoading" @click="routeTo(order)"></u-button>
-								
-								<u-button v-if="order.status === 'COMPLETED'" type="info" size="mini" text="查看服务记录"
-									@click="openOrderDetail(order)"></u-button>
+
+
 							</view>
 						</view>
 
@@ -273,7 +274,7 @@
 				<view class="popup-title">填写服务记录</view>
 				<view class="form-label">身体恢复情况</view>
 				<textarea v-model="recordForm.recoveryDescription" class="form-textarea" maxlength="1024"
-	placeholder="请记录患者身体恢复情况、陪诊过程和完成情况"></textarea>
+					placeholder="请记录患者身体恢复情况、陪诊过程和完成情况"></textarea>
 
 
 
@@ -286,7 +287,7 @@
 
 				<view class="form-label">特殊情况反馈</view>
 				<textarea v-model="recordForm.specialFeedback" class="form-textarea small" maxlength="1024"
-	placeholder="没有特殊情况可留空"></textarea>
+					placeholder="没有特殊情况可留空"></textarea>
 
 				<view class="form-label">任务完成情况</view>
 				<view class="selector-row">
@@ -450,31 +451,44 @@ export default {
 		}
 	},
 	computed: {
-hasActiveBook() {
-    return !!this.activeBook && Object.keys(this.activeBook).length > 0
-  },
-  bookingId() {
-    return (this.activeBook.booking || {}).id
-  },
-  serviceTitle() {
-    const patientName = (this.activeBook.patient || {}).name || '未知患者'
-    const st = (this.activeBook.booking || {}).serviceType
-    const serviceName = this.serviceTypeMap[st] || '未知服务'
-    return `${patientName} · ${serviceName}`
-  },
-  bookingStatusText() {
-    const status = (this.activeBook.booking && this.activeBook.booking.status) || ''
-    return this.bookingStatusMap[status] || '-'
-  },
-  serviceTimeText() {
-    // 全部用 this，并且安全兜底，不要用 ?. 可选链
-    const booking = (this.activeBook || {}).booking || {}
-    const dateStr = booking.serviceDate || ''
-    const week = this.getWeekDay(dateStr)
-    const start = booking.startTime || ''
-    const end = booking.endTime || ''
-    return `${dateStr} ${week} · ${start}-${end}`
-  },
+		hasActiveBook() {
+			return !!this.activeBook && Object.keys(this.activeBook).length > 0
+		},
+		bookingId() {
+			return (this.activeBook.booking || {}).id
+		},
+		serviceTitle() {
+			const patientName = (this.activeBook.patient || {}).name || '未知患者'
+			const st = (this.activeBook.booking || {}).serviceType
+			const serviceName = this.serviceTypeMap[st] || '未知服务'
+			return `${patientName} · ${serviceName}`
+		},
+		bookingStatusText() {
+			const status = (this.activeBook.booking && this.activeBook.booking.status) || ''
+			return this.bookingStatusMap[status] || '-'
+		},
+		serviceTimeText() {
+			// 全部用 this，并且安全兜底，不要用 ?. 可选链
+			const booking = (this.activeBook || {}).booking || {}
+			const dateStr = booking.serviceDate || ''
+			const week = this.getWeekDay(dateStr)
+			const start = booking.startTime || ''
+			const end = booking.endTime || ''
+			return `${dateStr} ${week} · ${start}-${end}`
+		},
+		serviceLocationText() {
+			const activeBook = this.activeBook || {}
+			const booking = activeBook.booking || {}
+			const address = activeBook.serviceAddress || activeBook.serviceLocation || activeBook.address ||
+				booking.serviceAddress || booking.serviceLocation || booking.address || ''
+			const meetingPoint = activeBook.meetingPoint || booking.meetingPoint || ''
+			return [address, meetingPoint].filter(Boolean).join(' · ') || '服务地点待确认'
+		},
+		activeBookPrecautions() {
+			const activeBook = this.activeBook || {}
+			const booking = activeBook.booking || {}
+			return activeBook.precautions || booking.precautions || activeBook.remark || booking.remark || '暂无备注'
+		},
 		tabList() {
 			const pendingCount = Number(this.stats.pending || 0) + Number(this.stats.inService || 0)
 			return [{
@@ -573,31 +587,31 @@ hasActiveBook() {
 	},
 	methods: {
 		getWeekDay(dateStr) {
-  if (!dateStr) return ''
-  const weekMap = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return ''
-  return weekMap[d.getDay()]
-},
+			if (!dateStr) return ''
+			const weekMap = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+			const d = new Date(dateStr)
+			if (Number.isNaN(d.getTime())) return ''
+			return weekMap[d.getDay()]
+		},
 		openPatientArchive(item) {
-  if (!item) return
-  // 适配 vxe-table raw，兜底
-  const row = item.raw || item
-  console.log(444444, item, row)
+			if (!item) return
+			// 适配 vxe-table raw，兜底
+			const row = item.raw || item
+			console.log(444444, item, row)
 
-  // patientId：给档案 profile
-  const patientId = row.patientId || row.id || ''
-  // orderId：陪诊预约单 id，传给子组件 orderId
-  const orderId = row.id || ''
+			// patientId：给档案 profile
+			const patientId = row.patientId || row.id || ''
+			// orderId：陪诊预约单 id，传给子组件 orderId
+			const orderId = row.id || ''
 
-  this.activeArchivePatient = row
-  this.activeArchivePatientId = patientId
-  this.activeOrderId = orderId
-  // 删掉 this.patientId = patientId，避免污染
-  console.log('patientId:', patientId, 'orderId:', orderId)
+			this.activeArchivePatient = row
+			this.activeArchivePatientId = patientId
+			this.activeOrderId = orderId
+			// 删掉 this.patientId = patientId，避免污染
+			console.log('patientId:', patientId, 'orderId:', orderId)
 
-  this.archivePopupVisible = true
-},
+			this.archivePopupVisible = true
+		},
 
 		closePatientArchive() {
 			this.archivePopupVisible = false
@@ -647,13 +661,16 @@ hasActiveBook() {
 		},
 		// 下拉刷新时重新拉取当前页面数据
 		async refreshAll() {
-			await Promise.all([
-				this.loadStats(),
-				this.loadProfileStats(),
-				this.loadSchedules(),
-				this.currentTab === 0 ? this.loadUsers() : this.loadOrders(true)
-			])
-			uni.stopPullDownRefresh()
+			try {
+				await Promise.all([
+					this.loadStats(),
+					this.loadProfileStats(),
+					this.loadSchedules(),
+					this.currentTab === 0 ? this.loadUsers() : this.loadOrders(true)
+				])
+			} finally {
+				uni.stopPullDownRefresh()
+			}
 		},
 		// 切换业务 tab 并加载对应列表
 		switchTab(index) {
@@ -752,12 +769,13 @@ hasActiveBook() {
 				this.hasMore = false
 			}
 
+			const requestPage = reset ? 1 : this.page + 1
 			this.listLoading = true
 			try {
 				const results = await Promise.all(statuses.map(status => {
 					return getEscortOrdersApi({
 						status,
-						page: this.page,
+						page: requestPage,
 						pageSize: this.pageSize
 					})
 				}))
@@ -773,10 +791,12 @@ hasActiveBook() {
 					}
 					const rows = (pageData.list || []).map(item => this.normalizeOrder(item))
 					list = list.concat(rows)
-					const itemTotal = this.toNumber(pageData.total !== undefined ? pageData.total : rows
-						.length)
+					const hasTotal = pageData.total !== undefined && pageData.total !== null
+					const itemTotal = this.toNumber(hasTotal ? pageData.total : rows.length)
 					total += itemTotal
-					if (this.page * this.pageSize < itemTotal || pageData.hasNext === true) hasMore = true
+					const hasNext = pageData.hasNext === true || pageData.hasMore === true
+					const hasMoreByTotal = hasTotal ? requestPage * this.pageSize < itemTotal : rows.length >= this.pageSize
+					if (hasNext || hasMoreByTotal) hasMore = true
 				})
 
 				list.sort((a, b) => this.compareServiceTime(a, b))
@@ -787,6 +807,7 @@ hasActiveBook() {
 				const oldList = reset ? [] : this.orders.filter(item => !incomingIds[String(item.id)])
 				this.orders = oldList.concat(list)
 				this.total = total
+				this.page = requestPage
 				this.hasMore = hasMore
 			} catch (error) {
 				this.handleError(error, '订单列表加载失败')
@@ -798,7 +819,6 @@ hasActiveBook() {
 		// 触底加载下一页订单
 		loadMoreOrders() {
 			if (this.currentTab === 0 || this.listLoading || !this.hasMore) return
-			this.page += 1
 			this.loadOrders(false)
 		},
 		// 确认后接单
@@ -1000,33 +1020,37 @@ hasActiveBook() {
 		},
 		// 统一处理接口异常提示，避免页面中断
 		handleError(error, fallback) {
-			console.log(error)
+			// console.log(error)
 			const rawMsg = (error && (error.message || error.errMsg))
-			// 业务错误关键词：命中这些，直接展示后端原文，不追加「请稍后重试」
-			const noRetryKeywords = ['已过期', '不存在', '无权', '已取消', '已完成', '订单不可接单']
-			let toastMsg = ''
+			console.log(rawMsg)
 
-			if (rawMsg) {
-				const hitSpecial = noRetryKeywords.some(k => rawMsg.includes(k))
-				if (hitSpecial) {
-					toastMsg = rawMsg
-				} else if (fallback) {
-					toastMsg = `${fallback}，请稍后重试`
-				} else {
-					toastMsg = rawMsg
-				}
-			} else if (fallback) {
-				toastMsg = `${fallback}，请稍后重试`
-			} else {
-				toastMsg = '请求失败'
-			}
+			// 业务错误关键词：命中这些，直接展示后端原文，不追加「请稍后重试」
+			// const noRetryKeywords = ['已过期', '不存在', '无权', '已取消', '已完成', '订单不可接单']
+			// let toastMsg = ''
+
+			// if (rawMsg) {
+
+
+			// 	const hitSpecial = noRetryKeywords.some(k => rawMsg.includes(k))
+			// 	if (hitSpecial) {
+			// 		toastMsg = rawMsg
+			// 	} else if (fallback) {
+			// 		toastMsg = `${fallback}，请稍后重试`
+			// 	} else {
+			// 		toastMsg = rawMsg
+			// 	}
+			// } else if (fallback) {
+			// 	toastMsg = `${fallback}，请稍后重试`
+			// } else {
+			// 	toastMsg = '请求失败'
+			// }
 
 			uni.showToast({
-				title: toastMsg,
+				title: rawMsg,
 				icon: 'none',
 				duration: 2200
 			})
-			console.warn('[caregiverIndex]', toastMsg, error)
+			console.warn('[caregiverIndex]', rawMsg, error)
 		},
 
 
