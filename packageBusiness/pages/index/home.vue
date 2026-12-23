@@ -385,8 +385,10 @@
 					<view class="font-m font-bold">照护师: {{ escort.activeBooking.caregiverInfo.name }}</view>
 					<view class="time-row">
 						<u-icon name="clock" color="#08b852" size="30rpx"></u-icon>
-						<text>首日: {{ escort.activeBooking.caregiverInfo.date }}
-							{{ getPeriodText(escort.activeBooking.caregiverInfo.period) }}</text>
+						<text>首日: {{ escort.activeBooking.caregiverInfo.date
+							}}{{ getPeriodText(escort.activeBooking.caregiverInfo.period) }}</text>
+						<text v-if="escort.activeBooking.caregiverInfo.serviceType == 'HOME_ASSIST'">上门</text>
+						<text v-else>门诊陪诊</text>
 					</view>
 					<view class="tag">
 						<u-icon name="checkmark-circle" color="#08b852" size="26rpx"></u-icon>
@@ -510,8 +512,7 @@
 				</view>
 			</view>
 		</view>
-		<view class="mask" v-if="showEditPopup" @click="handleClose"
-			@touchmove.stop.prevent="preventPopupScroll">
+		<view class="mask" v-if="showEditPopup" @click="handleClose" @touchmove.stop.prevent="preventPopupScroll">
 			<view class="popup" @click.stop @touchmove.stop.prevent="preventPopupScroll">
 				<view class="popup-header">
 					<view class="title">编辑复查时间</view>
@@ -847,7 +848,7 @@ export default {
 		handleClose() {
 			this.showEditPopup = false
 		},
-		preventPopupScroll() {},
+		preventPopupScroll() { },
 		async handleSave() {
 			let result = '无'
 			if (this.dateVal) {
@@ -1314,7 +1315,7 @@ export default {
 	font-size: 24rpx;
 	color: #666;
 	/* border: 2px solid #e5e7eb; */
-	margin:20rpx 0;
+	margin: 20rpx 0;
 	border-radius: 10rpx;
 	padding: 10rpx;
 }
@@ -1359,6 +1360,8 @@ export default {
 .staff-card .time-row {
 	display: flex;
 	align-items: center;
+	justify-content: flex-start;
+	gap: 5px;
 	font-size: 25rpx;
 	color: #089944;
 	margin: 16rpx 0;

@@ -21,7 +21,7 @@
 		<view class="notice-wrap">
 			<view class="notice-wrap">
 				<!-- 卡片1：待信息回复 -->
-				<view class="notice-card normal-card">
+				<!-- <view class="notice-card normal-card">
 					<view class="notice-header">
 						<view class="card-left">
 							<view class="icon-box green">
@@ -44,11 +44,11 @@
 								<text class="count-big">{{ pendingReply }}</text>
 
 							</view>
-							<!-- <view class="unread-badge">{{ unreadCount }}条未读</view> -->
+						
 						</view>
 					</view>
 
-				</view>
+				</view> -->
 
 				<!-- 卡片2：异常信息提醒 -->
 				<view class="notice-card warn-card" @click="toggleExpand">
