@@ -22,7 +22,6 @@
 					<view class="num">{{ stat.value }}</view>
 					<view class="label">{{ stat.label }}</view>
 				</view>
-
 			</view>
 			<!-- <view class="stats-grid">
 				<view
@@ -114,7 +113,7 @@
 				</view>
 			</view>
 
-			<!-- 用户列表，数据来自 getMeConversationsApi -->
+			<!-- 用户列表，数据来自 getEscortUsersApi -->
 			<view v-if="currentTab === 0" class="list-panel">
 				<view v-if="usersLoading" class="state-block compact">
 					<u-loading-icon mode="circle" color="#2563ff" size="26"></u-loading-icon>
@@ -127,7 +126,7 @@
 					<u-button type="primary" size="mini" shape="circle" text="重新加载" @click="loadUsers"></u-button>
 				</view>
 
-				<view v-else v-for="(user, userIndex) in users" :key="user.id" class="user-card"
+				<view v-else v-for="(user, userIndex) in users" :key="user.rowKey" class="user-card"
 					@click="openChat(user)">
 					<view class="user-card-flex">
 						<view class="user-avatar-wrapper">
@@ -168,11 +167,11 @@
 								<u-icon name="map" color="#96a0b5" size="14"></u-icon>
 								<text class="meta-text hospital">{{ user.hospital }}</text>
 							</view>
-							<view class="message-row">
+							<!-- <view class="message-row">
 								<u-icon name="chat" color="#96a0b5" size="14"></u-icon>
 								<text class="message-text">{{ user.lastMessage }}</text>
-								<!-- <text v-if="user.lastMsgAtText" class="message-time">{{ user.lastMsgAtText }}</text> -->
-							</view>
+							
+							</view> -->
 						</view>
 					</view>
 					<view class="row-message">
@@ -202,7 +201,7 @@
 				</view>
 
 				<view v-else>
-					<view v-for="(order, orderIndex) in orders" :key="order.id" class="order-card">
+					<view v-for="(order, orderIndex) in orders" :key="order.rowKey" class="order-card">
 						<view class="order-header">
 							<view class="order-avatar">
 								<u-icon name="account-fill" color="#2563ff" size="35"></u-icon>
@@ -325,7 +324,7 @@ import {
 	postEscortOrdersByIdServiceRecordApi,
 	getEscortSchedulesApi,
 	getEscortProfileStatsApi,
-	getMeConversationsApi,
+	getEscortUsersApi,
 	getactiveServiceApi
 } from '@/api/frontApikit.js'
 import CaregiverPopup from '@/components/pop/caregiver-popup.vue'
@@ -745,9 +744,9 @@ export default {
 		async loadUsers() {
 			this.usersLoading = true
 			try {
-				const data = await getMeConversationsApi()
+				const data = await getEscortUsersApi()
 				this.users = this.extractList(data)
-					.map(item => this.normalizeUser(item))
+					.map((item, index) => this.normalizeUser(item, index))
 					.filter(item => item.name || item.conversationId)
 					.sort((a, b) => new Date(b.lastMsgAt || 0).getTime() - new Date(a.lastMsgAt || 0).getTime())
 			} catch (error) {
@@ -786,10 +785,12 @@ export default {
 				let total = 0
 				let hasMore = false
 				results.forEach((result, index) => {
+					const status = statuses[index] || ''
 					const pageData = result && result.list !== undefined ? result : {
 						list: this.extractList(result)
 					}
-					const rows = (pageData.list || []).map(item => this.normalizeOrder(item))
+					const rows = (pageData.list || []).map((item, rowIndex) =>
+						this.normalizeOrder(item, `${status}-${requestPage}-${rowIndex}`))
 					list = list.concat(rows)
 					const hasTotal = pageData.total !== undefined && pageData.total !== null
 					const itemTotal = this.toNumber(hasTotal ? pageData.total : rows.length)
@@ -929,7 +930,7 @@ export default {
 				this.handleError(error, '订单详情预加载失败')
 			}
 			const url =
-				`/pages/index/patientDetail?id=${encodeURIComponent(order.id)}&orderStatus=${encodeURIComponent(order.status || '')}`
+				`/packageBusiness/pages/index/patientDetail?id=${encodeURIComponent(order.id)}&orderStatus=${encodeURIComponent(order.status || '')}`
 			this.$safeJump(url)
 		},
 		// 打开用户群聊弹窗
@@ -947,7 +948,7 @@ export default {
 		async goCalendar() {
 			await this.loadSchedules()
 			uni.setStorageSync('escortSchedules', this.scheduleMap)
-			this.$safeJump(`/pages/index/calendar?month=${encodeURIComponent(this.currentMonth)}`)
+			this.$safeJump(`/packageBusiness/pages/index/calendar?month=${encodeURIComponent(this.currentMonth)}`)
 		},
 		// 执行接单、开始服务等通用订单操作
 		async runOrderAction(order, apiFn, successText) {
@@ -1078,7 +1079,7 @@ export default {
 			return []
 		},
 		// 标准化用户会话卡片字段
-		normalizeUser(raw) {
+		normalizeUser(raw, index = 0) {
 			console.log(raw)
 			const source = raw || {}
 			const patient = source.patient || source.patientInfo || source.patientProfile || source.customer || source.userInfo || source.user || {}
@@ -1121,11 +1122,13 @@ export default {
 			const surgeryType = data.surgeryType || data.surgeryName || data.operationType || data.operationName ||
 				patient.surgeryType || patient.surgeryName || ''
 			const hospitalSurgery = [hospital === '暂无医院信息' ? '' : hospital, department, surgeryType].filter(Boolean).join(' · ')
+			const patientId = data.patientId || patient.id || patient.patientId || data.userId || source.patientId || ''
 
 			return {
+				rowKey: `user-${patientId || source.id || source.conversationId || source.chatId || index}`,
 				id: source.id || source.conversationId || source.chatId || data.id || '',
 				conversationId: source.id || source.conversationId || source.chatId || '',
-				patientId: data.patientId || patient.id || patient.patientId || data.userId || source.patientId || '',
+				patientId,
 				name: data.name || data.patientName || data.nickname || source.title || source.conversationTitle || '未命名患者',
 				age: this.toNumber(data.age || patient.age),
 				ageText: this.toNumber(data.age || patient.age) ? `${data.age || patient.age}岁` : '年龄未填',
@@ -1167,7 +1170,7 @@ export default {
 				''
 		},
 		// 标准化订单卡片字段
-		normalizeOrder(raw) {
+		normalizeOrder(raw, fallbackKey = 0) {
 			const source = raw || {}
 			const booking = source.booking || source.order || {}
 			const patient = source.patient || booking.patient || {}
@@ -1176,8 +1179,10 @@ export default {
 				.date || ''
 			const rawPeriod = data.period || data.servicePeriod || data.timeSlot || ''
 			const period = this.formatPeriod(rawPeriod)
+			const orderId = data.id || data.orderId || ''
 			return {
-				id: data.id || data.orderId || '',
+				rowKey: `order-${orderId || fallbackKey}`,
+				id: orderId,
 				patientId: data.patientId || patient.id || '',
 				patientName: data.patientName || data.name || data.customerName || '未命名患者',
 				age: this.toNumber(data.age),

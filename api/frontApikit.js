@@ -8,6 +8,18 @@ const USER_INFO_KEY = 'userInfo';
 let refreshTokenPromise = null;
 let redirecting = false;
 
+function isLoginPageActive() {
+  try {
+    const pages = getCurrentPages();
+    const currentPage = pages[pages.length - 1];
+    if (!currentPage) return false;
+    const route = currentPage.route || (currentPage.$page && currentPage.$page.path) || '';
+    return '/' + String(route).replace(/^\//, '') === LOGIN_PAGE_URL;
+  } catch (error) {
+    return false;
+  }
+}
+
 function getAccessToken() {
   return uni.getStorageSync(ACCESS_TOKEN_KEY) || uni.getStorageSync(LEGACY_TOKEN_KEY) || '';
 }
@@ -37,7 +49,7 @@ function clearAuth() {
 }
 
 function redirectToLogin() {
-  if (redirecting) return;
+  if (redirecting || isLoginPageActive()) return;
   redirecting = true;
   uni.reLaunch({
     url: LOGIN_PAGE_URL,

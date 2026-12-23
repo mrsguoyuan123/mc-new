@@ -1,9 +1,0 @@
-{
-  "navigationBarTitleText": "患者临床档案",
-  "navigationBarBackgroundColor": "#ffffff",
-  "usingComponents": {
-    "u-loading-icon": "/uni_modules/uview-ui/components/u-loading-icon/u-loading-icon",
-    "u-icon": "/uni_modules/uview-ui/components/u-icon/u-icon",
-    "qiun-data-charts": "/uni_modules/qiun-data-charts/components/qiun-data-charts/qiun-data-charts"
-  }
-}

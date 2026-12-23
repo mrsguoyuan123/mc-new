@@ -94,7 +94,7 @@
 					})
 				} else {
 					
-					let routeUrl = "/pages/index/" + item.routeto + `?data=` + encodeURIComponent(JSON.stringify(item))
+					let routeUrl = "/packageBusiness/pages/index/" + item.routeto + `?data=` + encodeURIComponent(JSON.stringify(item))
 					this.$safeJump(routeUrl)
 
 				}

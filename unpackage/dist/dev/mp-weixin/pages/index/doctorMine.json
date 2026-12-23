@@ -1,7 +1,0 @@
-{
-  "navigationBarTitleText": "个人中心",
-  "navigationBarBackgroundColor": "#ffffff",
-  "usingComponents": {
-    "my-tabbar": "/components/myTabbar"
-  }
-}

@@ -1,0 +1,38 @@
+# 依赖
+node_modules/
+
+# uni-app 编译产物（重点）
+unpackage/dist/
+# 如果想保留 unpackage 目录结构：在 unpackage 下放一个 .gitkeep
+# unpackage/ 不要直接全忽略，按需取舍
+
+# uni_modules（二选一：团队统一版本就提交，否则忽略）
+# uni_modules/
+
+# 本地环境密钥
+.env.local
+.env.development.local
+.env.production.local
+manifest.local.json
+
+# 编辑器、IDE
+.idea/
+.vscode/
+.hbuilderx/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+
+# 日志、临时
+logs/
+temp/
+
+# 包管理器锁文件（按需）
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# 打包、缓存
+dist/
+.cache/

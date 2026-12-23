@@ -1,249 +1,256 @@
 {
-	"easycom": {
-		"autoscan": true,
-		"custom": {
-			"^u-(.*)": "@/uni_modules/uview-ui/components/u-$1/u-$1.vue"
-		}
-	},
-	"lazyCodeLoading": "requiredComponents",
-	"pages": [
-		{
-			"path": "pages/index/login",
-			"style": {
-				"navigationStyle": "custom",
-				"disableScroll": true
-			}
-		},
-		{
-			"path": "pages/index/loginFirst",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/index/patientRegistration",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/index/home",
-			"style": {
-				"navigationBarTitleText": "首页",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/profile",
-			"style": {
-				"navigationStyle": "custom",
-				"disableScroll": true
-			}
-		},
-		{
-			"path": "pages/index/healthCenter",
-			"style": {
-				"navigationBarTitleText": "健康中心",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/messages",
-			"style": {
-				"navigationBarTitleText": "消息中心",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/onsite",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/index/records",
-			"style": {
-				"navigationBarTitleText": "术后病历详情",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/consultation",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/index/calendar",
-			"style": {
-				"navigationBarTitleText": "服务日历",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/mine",
-			"style": {
-				"navigationBarTitleText": "个人中心",
-				"navigationBarBackgroundColor": "#ffffff",
-				"disableScroll": true
-			}
-		},
-		{
-			"path": "pages/index/service",
-			"style": {
-				"navigationBarTitleText": "服务中",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/workBench",
-			"style": {
-				"navigationBarTitleText": "客服工作台",
-				"navigationBarBackgroundColor": "#ffffff",
-				"enablePullDownRefresh": true,
-				"backgroundTextStyle": "dark",
-				"onReachBottomDistance": 120
-			}
-		},
-		{
-			"path": "pages/index/systemCustomerService",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/index/caregiverApply",
-			"style": {
-				"navigationBarTitleText": "选择健康照护师",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/caregiverDetail",
-			"style": {
-				"navigationBarTitleText": "选择照护套餐",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/caregiverBooking",
-			"style": {
-				"navigationBarTitleText": "预约上门时间",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/caregiverOrder",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTitleText": "陪诊服务详情",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/chat",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/index/register",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/index/user/user",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/index/weightControl",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/index/sleepManagement",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/index/caregiverIndex",
-			"style": {
-				"navigationBarTitleText": "陪诊服务",
-				"navigationBarBackgroundColor": "#ffffff",
-				"enablePullDownRefresh": true,
-				"backgroundTextStyle": "dark",
-				"onReachBottomDistance": 120
-			}
-		},
-		{
-			"path": "pages/index/patientDetail",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/index/doctorIndex",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/index/doctorMine",
-			"style": {
-				"navigationBarTitleText": "个人中心",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/myHealthRecord",
-			"style": {
-				"navigationBarTitleText": "患者临床档案",
-				"navigationBarBackgroundColor": "#ffffff"
-			}
-		},
-		{
-			"path": "pages/index/medicalRecord",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/index/dietPlan",
-			"style": {
-				"navigationStyle": "custom"
-			}
-		}
-	],
-	"tabBar": {
-		"custom": true,
-		"color": "#72758b",
-		"selectedColor": "rgb(21, 93, 252)",
-		"backgroundColor": "#ffffff",
-		"list": [
-			{
-				"pagePath": "pages/index/caregiverIndex",
-				"text": "首页"
-			},
-			{
-				"pagePath": "pages/index/service",
-				"text": "服务中"
-			},
-			{
-				"pagePath": "pages/index/mine",
-				"text": "我的"
-			}
-		]
-	},
-	"globalStyle": {
-		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "uni-app",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8"
-	},
-	"uniIdRouter": {}
+    "easycom": {
+        "autoscan": true,
+        "custom": {
+            "^u-(.*)": "@/uni_modules/uview-ui/components/u-$1/u-$1.vue"
+        }
+    },
+    "lazyCodeLoading": "requiredComponents",
+    "pages": [
+        {
+            "path": "pages/index/login",
+            "style": {
+                "navigationStyle": "custom",
+                "disableScroll": true
+            }
+        },
+        {
+            "path": "pages/index/loginFirst",
+            "style": {
+                "navigationBarTitleText": ""
+            }
+        },
+        {
+            "path": "pages/index/caregiverIndex",
+            "style": {
+                "navigationBarTitleText": "陪诊服务",
+                "navigationBarBackgroundColor": "#ffffff",
+                "enablePullDownRefresh": true,
+                "backgroundTextStyle": "dark",
+                "onReachBottomDistance": 120
+            }
+        },
+        {
+            "path": "pages/index/service",
+            "style": {
+                "navigationBarTitleText": "服务中",
+                "navigationBarBackgroundColor": "#ffffff"
+            }
+        },
+        {
+            "path": "pages/index/mine",
+            "style": {
+                "navigationBarTitleText": "个人中心",
+                "navigationBarBackgroundColor": "#ffffff",
+                "disableScroll": true
+            }
+        }
+    ],
+    "subPackages": [
+        {
+            "root": "packageBusiness",
+            "pages": [
+                {
+                    "path": "pages/index/patientRegistration",
+                    "style": {
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
+                    "path": "pages/index/home",
+                    "style": {
+                        "navigationBarTitleText": "首页",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/profile",
+                    "style": {
+                        "navigationStyle": "custom",
+                        "disableScroll": true
+                    }
+                },
+                {
+                    "path": "pages/index/healthCenter",
+                    "style": {
+                        "navigationBarTitleText": "健康中心",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/messages",
+                    "style": {
+                        "navigationBarTitleText": "消息中心",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/onsite",
+                    "style": {
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
+                    "path": "pages/index/records",
+                    "style": {
+                        "navigationBarTitleText": "术后病历详情",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/consultation",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/index/calendar",
+                    "style": {
+                        "navigationBarTitleText": "服务日历",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/workBench",
+                    "style": {
+                        "navigationBarTitleText": "客服工作台",
+                        "navigationBarBackgroundColor": "#ffffff",
+                        "enablePullDownRefresh": true,
+                        "backgroundTextStyle": "dark",
+                        "onReachBottomDistance": 120
+                    }
+                },
+                {
+                    "path": "pages/index/systemCustomerService",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/index/caregiverApply",
+                    "style": {
+                        "navigationBarTitleText": "选择健康照护师",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/caregiverDetail",
+                    "style": {
+                        "navigationBarTitleText": "选择照护套餐",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/caregiverBooking",
+                    "style": {
+                        "navigationBarTitleText": "预约上门时间",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/caregiverOrder",
+                    "style": {
+                        "navigationStyle": "custom",
+                        "navigationBarTitleText": "陪诊服务详情",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/chat",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/index/register",
+                    "style": {
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
+                    "path": "pages/index/user/user",
+                    "style": {
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
+                    "path": "pages/index/weightControl",
+                    "style": {
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
+                    "path": "pages/index/sleepManagement",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/index/patientDetail",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/index/doctorIndex",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/index/doctorMine",
+                    "style": {
+                        "navigationBarTitleText": "个人中心",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/myHealthRecord",
+                    "style": {
+                        "navigationBarTitleText": "患者临床档案",
+                        "navigationBarBackgroundColor": "#ffffff"
+                    }
+                },
+                {
+                    "path": "pages/index/medicalRecord",
+                    "style": {
+                        "navigationBarTitleText": ""
+                    }
+                },
+                {
+                    "path": "pages/index/dietPlan",
+                    "style": {
+                        "navigationStyle": "custom"
+                    }
+                }
+            ]
+        }
+    ],
+    "tabBar": {
+        "custom": true,
+        "color": "#72758b",
+        "selectedColor": "rgb(21, 93, 252)",
+        "backgroundColor": "#ffffff",
+        "list": [
+            {
+                "pagePath": "pages/index/caregiverIndex",
+                "text": "首页"
+            },
+            {
+                "pagePath": "pages/index/service",
+                "text": "服务中"
+            },
+            {
+                "pagePath": "pages/index/mine",
+                "text": "我的"
+            }
+        ]
+    },
+    "globalStyle": {
+        "navigationBarTextStyle": "black",
+        "navigationBarTitleText": "uni-app",
+        "navigationBarBackgroundColor": "#F8F8F8",
+        "backgroundColor": "#F8F8F8"
+    },
+    "uniIdRouter": {}
 }

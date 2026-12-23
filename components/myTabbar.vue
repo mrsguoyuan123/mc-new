@@ -13,6 +13,7 @@ import {
   getMeConversationsApi as fetchConversationsApi,
   getNotificationsUnreadSummaryApi
 } from '@/api/frontApikit.js'
+import { ROLE_HOME_MAP, resolveRole } from '@/common/roleHome.js'
 export default {
   name: 'myTabbar',
   data() {
@@ -27,7 +28,7 @@ export default {
       return this.readCurrentUser()
     },
     role() {
-      return this.userInfo.role || ''
+      return resolveRole(this.userInfo)
     },
     activeIndex() {
       const pages = getCurrentPages()
@@ -124,29 +125,29 @@ export default {
       let list = []
       if (this.role === 'DOCTOR') {
         list = [
-          { pagePath: "/pages/index/doctorIndex", icon: "home", text: "首页", badge: "" },
-          { pagePath: "/pages/index/doctorMine", icon: "account", text: "我的", badge: "" }
+          { pagePath: ROLE_HOME_MAP.DOCTOR, icon: "home", text: "首页", badge: "" },
+          { pagePath: "/packageBusiness/pages/index/doctorMine", icon: "account", text: "我的", badge: "" }
         ]
       } else if (this.role === 'CAREGIVER') {
         list = [
-          { pagePath: "/pages/index/caregiverIndex", icon: "home", text: "首页", badge: "" },
+          { pagePath: ROLE_HOME_MAP.CAREGIVER, icon: "home", text: "首页", badge: "" },
           { pagePath: "/pages/index/service", icon: "hourglass", text: "服务中", badge: "" },
           { pagePath: "/pages/index/mine", icon: "account", text: "我的", badge: "" }
         ]
       } else if (this.role === 'CS') {
         list = [
-          { pagePath: "/pages/index/workBench", icon: "home", text: "工作台", badge: "" },
-          { pagePath: "/pages/index/systemCustomerService", icon: "account", text: "我的", badge: "" }
+          { pagePath: ROLE_HOME_MAP.CS, icon: "home", text: "工作台", badge: "" },
+          { pagePath: "/packageBusiness/pages/index/systemCustomerService", icon: "account", text: "我的", badge: "" }
         ]
       } else if (this.role === 'PATIENT') {
         list = [
-          { pagePath: "/pages/index/home", text: "首页", icon: "home", badge: "" },
-          { pagePath: "/pages/index/healthCenter", text: "健康", icon: "heart", badge: "" },
-          { pagePath: "/pages/index/messages", text: "消息", icon: "chat", badge: "" },
-          { pagePath: "/pages/index/profile", text: "我的", icon: "account", badge: "" }
+          { pagePath: ROLE_HOME_MAP.PATIENT, text: "首页", icon: "home", badge: "" },
+          { pagePath: "/packageBusiness/pages/index/healthCenter", text: "健康", icon: "heart", badge: "" },
+          { pagePath: "/packageBusiness/pages/index/messages", text: "消息", icon: "chat", badge: "" },
+          { pagePath: "/packageBusiness/pages/index/profile", text: "我的", icon: "account", badge: "" }
         ]
       }
-      const msgItem = list.find(i => i.pagePath === '/pages/index/messages')
+      const msgItem = list.find(i => i.pagePath === '/packageBusiness/pages/index/messages')
       if (msgItem) {
         msgItem.badge = this.totalUnread > 0 ? String(this.totalUnread) : ''
         //  console.log('【消息tab badge赋值】', msgItem.badge)
@@ -165,11 +166,15 @@ export default {
       }
     },
     handleTabClick(item) {
+      if (item.pagePath === ROLE_HOME_MAP[this.role]) {
+        uni.reLaunch({ url: item.pagePath })
+        return
+      }
       uni.switchTab({
         url: item.pagePath,
         fail(err) {
-          console.warn('switchTab失败，尝试navigateTo', err)
-          uni.navigateTo({ url: item.pagePath })
+          console.warn('switchTab失败，改为重新打开页面', err)
+          uni.reLaunch({ url: item.pagePath })
         }
       })
     }

@@ -193,9 +193,7 @@ export default {
 					duration: 800
 				})
 			} finally {
-				uni.removeStorageSync('accessToken')
-				uni.removeStorageSync('refreshToken')
-				uni.removeStorageSync('userInfo')
+				this.$clearLoginSession()
 				this.logoutLoading = false
 				uni.hideLoading()
 				setTimeout(() => {

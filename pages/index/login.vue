@@ -1,7 +1,7 @@
 <template>
     <view class="login-page">
-        <image class="login-bg" src="/static/img/login.png" mode="aspectFill"></image>
-        <view v-if="stage === 'oneKey'" class="one-key-page">
+        <image v-if="showLoginForm" class="login-bg" src="/static/img/login.png" mode="aspectFill"></image>
+        <view v-if="showLoginForm && stage === 'oneKey'" class="one-key-page">
             <view class="one-key-card">
                 <view class="app-logo"><u-icon name="phone-fill" color="#fff" size="46"></u-icon></view>
                 <view class="app-name">术后康复管理</view>
@@ -21,7 +21,7 @@
             </view>
         </view>
 
-        <view v-else class="form-page">
+        <view v-if="showLoginForm && stage !== 'oneKey'" class="form-page">
             <view class="login-card">
                 <view class="tabs">
                     <view class="tab-item" :class="{ active: loginMode === 'sms' }" @click="switchMode('sms')">短信登录
@@ -65,7 +65,7 @@
             </view>
         </view>
 
-        <view v-if="showAgreement" class="modal-mask">
+        <view v-if="showAgreement && showLoginForm" class="modal-mask">
             <view class="agreement-modal">
                 <view class="modal-title">{{ currentAgreement ? currentAgreement.name : '协议' }}</view>
                 <scroll-view scroll-y class="modal-body">
@@ -80,36 +80,99 @@
             </view>
         </view>
 
+        <view v-if="!showLoginForm" class="session-loading">
+            <view class="session-logo">
+                <u-icon name="phone-fill" color="#18b98c" size="42"></u-icon>
+            </view>
+            <view class="session-name">术后康复管理</view>
+            <u-loading-icon mode="circle" color="#18b98c" size="24"></u-loading-icon>
+        </view>
+
     </view>
 </template>
 
 <script>
-import { getagreementsList, postAuthSmsCodeApi, postAuthSmsLoginApi, postAuthLoginApi, postAuthWxLoginApi } from '@/api/frontApikit.js'
+import { getagreementsList, postAuthSmsCodeApi, postAuthSmsLoginApi, postAuthLoginApi, postAuthWxLoginApi, getAuthMeApi } from '@/api/frontApikit.js'
+import { getRoleHome, goToRoleHome, hasLoginToken, mergeStoredUser, saveLoginUser } from '@/common/roleHome.js'
 export default {
     data() {
         return {
             stage: 'oneKey', loginMode: 'sms', phone: '', code: '', username: '', password: '', agreed: false, showAgreement: false, pendingAction: '', codeCountDown: 0, timer: null, loginLoading: false, smsSending: false, agreementList: [],
-            currentAgreement: null
+            currentAgreement: null, sessionChecking: false, redirectingHome: false, restoringSession: true,
+            agreementsLoading: false, agreementsLoaded: false
         }
     },
     computed: {
-        validPhone() { return /^1[3-9]\d{9}$/.test(String(this.phone).trim()) }
+        validPhone() { return /^1[3-9]\d{9}$/.test(String(this.phone).trim()) },
+        showLoginForm() { return !this.restoringSession && !this.redirectingHome }
     },
     beforeDestroy() { this.clearTimer() },
     onUnload() {
         this.clearTimer()
     },
-    onLoad() {
-        this.getData()
+    onShow() {
+        this.restoreSession()
     },
     methods: {
+        async restoreSession() {
+            if (this.loginLoading || this.redirectingHome || this.sessionChecking) return
+            if (!hasLoginToken()) {
+                this.showLoginAfterRestore()
+                return
+            }
+
+            let home = getRoleHome()
+            if (!home) {
+                this.sessionChecking = true
+                try {
+                    const result = await getAuthMeApi()
+                    mergeStoredUser(result)
+                    home = getRoleHome(result)
+                } catch (error) {
+                    console.log('恢复登录角色失败：', error)
+                } finally {
+                    this.sessionChecking = false
+                }
+            }
+
+            if (home && hasLoginToken()) {
+                this.openRoleHome(null, home)
+                return
+            }
+
+            this.showLoginAfterRestore()
+        },
+        showLoginAfterRestore() {
+            this.restoringSession = false
+            this.redirectingHome = false
+            this.getData()
+        },
+        openRoleHome(source, url) {
+            this.redirectingHome = true
+            this.restoringSession = true
+            const launched = goToRoleHome(source, {
+                url,
+                fail: () => {
+                    this.redirectingHome = false
+                    this.restoringSession = false
+                    this.showTip('首页打开失败，请重试')
+                    this.getData()
+                }
+            })
+            if (!launched) this.showLoginAfterRestore()
+        },
         async getData() {
+            if (this.agreementsLoading || this.agreementsLoaded) return
+            this.agreementsLoading = true
             try {
                 const res = await getagreementsList()
                 this.agreementList = Array.isArray(res) ? res.filter(item => item.enabled === 1) : []
+                this.agreementsLoaded = true
                 console.log(this.agreementList)
             } catch (e) {
                 console.log('报错：', e)
+            } finally {
+                this.agreementsLoading = false
             }
         },
         /**
@@ -325,28 +388,21 @@ export default {
             const data = result || {}
             const token = data.accessToken || data.token || ''
             const refreshToken = data.refreshToken || ''
-            const user = data.user || data.userInfo || {}
-            if (token) uni.setStorageSync('accessToken', token)
+            if (token) {
+                uni.setStorageSync('accessToken', token)
+                uni.setStorageSync('token', token)
+            }
             if (refreshToken) uni.setStorageSync('refreshToken', refreshToken)
-            uni.setStorageSync('userInfo', JSON.stringify(user))
+            saveLoginUser(data)
         },
         redirectByRole(result) {
-            const data = result || {}
-            const user = data.user || data.userInfo || {}
-            const role = data.role || user.role
-            const roleUrlMap = {
-                PATIENT: '/pages/index/home',
-                CS: '/pages/index/workBench',
-                CAREGIVER: '/pages/index/caregiverIndex',
-                DOCTOR: '/pages/index/doctorIndex',
-            }
-            const url = roleUrlMap[role];
+            const url = getRoleHome(result)
             console.log(url)
             if (!url) {
                 this.showTip('当前角色暂未配置入口')
                 return
             }
-            uni.reLaunch({ url })
+            this.openRoleHome(result, url)
         }
     }
 }
@@ -362,6 +418,39 @@ export default {
     position: fixed;
     top: 0;
     left: 0;
+    background: #f3fbf7;
+}
+
+.session-loading {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.session-logo {
+    width: 112rpx;
+    height: 112rpx;
+    margin-bottom: 24rpx;
+    border-radius: 26rpx;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12rpx 36rpx rgba(24, 185, 140, 0.12);
+}
+
+.session-name {
+    margin-bottom: 40rpx;
+    color: #178d6d;
+    font-size: 30rpx;
+    font-weight: 600;
 }
 
 .login-bg {

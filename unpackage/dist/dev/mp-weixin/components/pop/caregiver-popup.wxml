@@ -1,1 +1,0 @@
-<u-popup vue-id="0a707140-1" show="{{show}}" mode="{{mode}}" round="{{round}}" zIndex="{{zIndex}}" safeAreaInsetBottom="{{safeAreaInsetBottom}}" closeOnClickOverlay="{{closeOnClickOverlay}}" closeable="{{closeable}}" data-event-opts="{{[['^close',[['$emit',['close']]]]]}}" bind:close="__e" bind:__l="__l" vue-slots="{{['default']}}"><slot></slot></u-popup>
